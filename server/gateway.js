@@ -7,7 +7,7 @@ import {
   getPinnedEntriesText,
   getWorldTreeTools,
 } from './worldTree.js';
-import { UPLOADS_DIR, LOGS_DIR } from './storage.js';
+import { UPLOADS_DIR, LOGS_DIR, getConfig } from './storage.js';
 
 // Keep recent gateway request logs in memory for the live monitor UI
 const MAX_LOGS = 30;
@@ -27,9 +27,27 @@ export function clearGatewayLogs() {
  */
 function persistLog(entry) {
   try {
+    // 可在控制台关闭（默认开启）。关闭后本进程内存里仍保留最近日志，
+    // 但不再写入 data/logs/，也不会记录任何检索关键词或世界书内容。
+    if (!getConfig().enableGatewayLogs) return;
+    // 落盘前剥掉预览类字段，只留可审计的元数据（轮数/字数/token/工具名）
+    const safe = { ...entry };
+    if (Array.isArray(safe.toolTrace)) {
+      safe.toolTrace = safe.toolTrace.map((t) => {
+        const copy = { ...t };
+        delete copy.resultPreview;
+        return copy;
+      });
+    }
+    if (safe.audit) {
+      const a = { ...safe.audit };
+      delete a.previews;
+      delete a.roles;
+      safe.audit = a;
+    }
     const day = new Date().toISOString().slice(0, 10);
     const file = path.join(LOGS_DIR, `gateway-${day}.jsonl`);
-    fs.appendFileSync(file, JSON.stringify(entry) + '\n', 'utf8');
+    fs.appendFileSync(file, JSON.stringify(safe) + '\n', 'utf8');
   } catch {
     // 落盘失败绝不影响主流程
   }
@@ -89,11 +107,8 @@ export function auditIncomingPrompt(messages, worldTree) {
     totalChars,
     duplicateHits,
     hasDuplicateWarning: duplicateHits.length > 0,
-    // [临时调试] 记录每条消息的角色与开头，用来排查"模型不调工具"
+    // 只记录每条消息的角色与长度，不保存任何正文内容
     roles: list.map((m) => `${m?.role}:${extractTextFromContent(m?.content).length}`),
-    previews: list
-      .filter((m) => m?.role === 'system')
-      .map((m) => extractTextFromContent(m?.content).slice(0, 160)),
   };
 }
 

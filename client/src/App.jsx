@@ -512,6 +512,26 @@ export default function App() {
               <label className="check-row">
                 <input
                   type="checkbox"
+                  checked={config.enableGatewayLogs !== false}
+                  onChange={(e) => saveConfigNow({ ...config, enableGatewayLogs: e.target.checked })}
+                />
+                <span>
+                  把审计日志写入本地 <code>data/logs/</code>
+                  {config.enableGatewayLogs === false ? (
+                    <strong className="text-accent"> （已关闭：不写盘任何记录）</strong>
+                  ) : (
+                    <span className="muted-xs">
+                      {' '}
+                      · 仅记录轮数、字数、token、调用了哪个工具与检索关键词，
+                      不记录对话正文、不记录世界书原文、不联网上传
+                    </span>
+                  )}
+                </span>
+              </label>
+
+              <label className="check-row">
+                <input
+                  type="checkbox"
                   checked={Boolean(config.supportsVision)}
                   onChange={(e) => saveConfigNow({ ...config, supportsVision: e.target.checked })}
                 />
@@ -544,6 +564,10 @@ export default function App() {
               <button className="full-btn" onClick={handleImportST} disabled={importing}>
                 <Download size={13} /> {importing ? '同步中…' : '从酒馆目录同步世界书（保留备注）'}
               </button>
+            </div>
+
+            <div className="muted-xs" style={{ textAlign: 'center', padding: '4px 0 8px', opacity: 0.8 }}>
+              WorldTree RP v1.1 · © 2026 Guanning0713 · MIT License
             </div>
           </div>
         </aside>

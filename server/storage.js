@@ -32,6 +32,10 @@ const DEFAULT_CONFIG = {
   sillyTavernDataDir: 'C:\\Tavern\\SillyTavern-1.18.0\\data\\default-user',
   supportsVision: false,
   autoAttachImages: true,
+  // 是否把每次请求的审计日志写到 data/logs/（可在控制台关闭）。
+  // 关闭后不写入任何磁盘日志；开启时也只记录轮数/字数/token/工具名等元数据，
+  // 不记录对话正文，也不记录世界书原文。
+  enableGatewayLogs: true,
 
   // Thinking / reasoning control
   toolThinkingMode: 'disabled', // 'disabled' | 'low' | 'passthrough'
