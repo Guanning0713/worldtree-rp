@@ -2,6 +2,7 @@
   "name": "worldtree-rp",
   "version": "1.0.0",
   "description": "Zero-intrusion Agent Knowledge Gateway & 3-level WorldTree Repository for SillyTavern (PC + Android Termux)",
+  "author": "Guanning0713",
   "license": "MIT",
   "engines": {
     "node": ">=18.0.0"
