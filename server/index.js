@@ -4,6 +4,7 @@ import multer from 'multer';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import {
   ROOT_DIR,
   UPLOADS_DIR,
@@ -541,12 +542,20 @@ app.post('/api/worldtree/upload-image', upload.single('file'), (req, res) => {
   }
 });
 
-// Serve built frontend (with friendly fallback if user forgot `npm run build`)
+// Serve built frontend (compatible with BOTH Express 4 and Express 5!)
 const distDir = path.join(ROOT_DIR, 'dist');
 if (fs.existsSync(path.join(distDir, 'index.html'))) {
   app.use(express.static(distDir));
-  app.get('/{*splat}', (_req, res) => {
-    res.sendFile(path.join(distDir, 'index.html'));
+  app.use((req, res, next) => {
+    if (
+      req.method === 'GET' &&
+      !req.path.startsWith('/api/') &&
+      !req.path.startsWith('/v1/') &&
+      !req.path.startsWith('/uploads/')
+    ) {
+      return res.sendFile(path.join(distDir, 'index.html'));
+    }
+    next();
   });
 } else {
   app.get('/', (_req, res) => {
@@ -559,15 +568,47 @@ if (fs.existsSync(path.join(distDir, 'index.html'))) {
   });
 }
 
-const bootConfig = getConfig();
-const LISTEN_HOST = bootConfig.allowLan !== false ? '0.0.0.0' : '127.0.0.1';
+let activeServer = null;
 
-app.listen(PORT, LISTEN_HOST, () => {
-  console.log(`[WorldTree Gateway] Listening on ${LISTEN_HOST}:${PORT}`);
-  console.log(`[WorldTree Gateway] Local Console: http://127.0.0.1:${PORT}`);
-  if (LISTEN_HOST === '0.0.0.0') {
-    for (const u of getLanAddresses(PORT)) {
-      console.log(`[WorldTree Gateway] Mobile/LAN Console: ${u}`);
-    }
-  }
-});
+export function startServer() {
+  if (activeServer) return Promise.resolve(activeServer);
+  const bootConfig = getConfig();
+  const LISTEN_HOST = bootConfig.allowLan !== false ? '0.0.0.0' : '127.0.0.1';
+
+  return new Promise((resolve, reject) => {
+    const srv = app.listen(PORT, LISTEN_HOST, () => {
+      activeServer = srv;
+      console.log(`[WorldTree Gateway] Listening on ${LISTEN_HOST}:${PORT}`);
+      console.log(`[WorldTree Gateway] Local Console: http://127.0.0.1:${PORT}`);
+      if (LISTEN_HOST === '0.0.0.0') {
+        for (const u of getLanAddresses(PORT)) {
+          console.log(`[WorldTree Gateway] Mobile/LAN Console: ${u}`);
+        }
+      }
+      resolve(srv);
+    });
+    srv.on('error', (err) => {
+      console.error(`[WorldTree Gateway] Failed to start on port ${PORT}:`, err.message);
+      reject(err);
+    });
+  });
+}
+
+export function stopServer() {
+  return new Promise((resolve) => {
+    if (!activeServer) return resolve();
+    const srv = activeServer;
+    activeServer = null;
+    srv.close(() => {
+      console.log('[WorldTree Gateway] Server stopped.');
+      resolve();
+    });
+  });
+}
+
+// Auto-start when launched directly via `node server/index.js` or `npm start`
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isDirectRun) {
+  startServer().catch(() => process.exit(1));
+}
