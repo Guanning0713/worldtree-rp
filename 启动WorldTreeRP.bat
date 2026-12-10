@@ -1,66 +1,170 @@
 @echo off
-chcp 65001 >nul
 cd /d "%~dp0"
 title WorldTree RP
+
+set "NODE_EXE="
+set "NPM_CMD="
+
 echo ============================================
-echo    WorldTree RP æ­£åœ¨å¯åŠ¨...
+echo   WorldTree RP ÕýÔÚÆô¶¯...
 echo ============================================
 echo.
 
-where node >nul 2>nul
-if errorlevel 1 (
-  echo [é”™è¯¯] æœªæ£€æµ‹åˆ° Node.js
-  echo.
-  echo   è¯·å…ˆå®‰è£… Node.js 18 æˆ–æ›´é«˜ç‰ˆæœ¬ï¼šhttps://nodejs.org/
-  echo   å®‰è£…æ—¶ä¸€è·¯ä¿æŒé»˜è®¤é€‰é¡¹ï¼Œè£…å®Œé‡æ–°åŒå‡»æœ¬æ–‡ä»¶å³å¯ã€‚
+if not exist "server\index.js" (
+  echo [´íÎó] Ã»ÕÒµ½ server\index.js
+  echo        ÇëÈ·ÈÏ±¾ÎÄ¼þ¾ÍÔÚ WorldTree RP µÄ¸ùÄ¿Â¼Àï¡£
   echo.
   pause
   exit /b 1
 )
 
-node -e "process.exit(process.versions.node.split('.')[0]>=18?0:1)" >nul 2>nul
-if errorlevel 1 (
-  echo [é”™è¯¯] Node.js ç‰ˆæœ¬è¿‡ä½Žï¼Œéœ€è¦ 18 æˆ–æ›´é«˜ã€‚å½“å‰ç‰ˆæœ¬ï¼š
-  node -v
-  echo   è¯·åˆ° https://nodejs.org/ å‡çº§åŽé‡è¯•ã€‚
+REM ========== µÚ 1 ²½£ºÕÒ Node ==========
+echo [1/3] ²éÕÒ Node ÔËÐÐ»·¾³...
+
+call :find_node
+if not defined NODE_EXE (
+  echo       Ã»ÕÒµ½£¬×¼±¸×Ô¶¯ÏÂÔØ£¨Ô¼ 34 MB£¬½öÊ×´ÎÐèÒª£©
+  call :download_node
+)
+
+if not defined NODE_EXE (
+  echo.
+  echo   [Ê§°Ü] ÎÞ·¨»ñÈ¡ Node ÔËÐÐ»·¾³¡£
+  echo.
+  echo   ÇëÊÖ¶¯°²×° Node.js ºóÖØÐÂË«»÷±¾ÎÄ¼þ£º
+  echo     ¹úÄÚ¾µÏñ  https://npmmirror.com/mirrors/node/
+  echo     ¹ÙÍø      https://nodejs.org/
   echo.
   pause
   exit /b 1
 )
 
-if not exist "node_modules" (
-  echo [é¦–æ¬¡è¿è¡Œ] æ­£åœ¨å®‰è£…ä¾èµ–ï¼Œå¤§çº¦ 1~3 åˆ†é’Ÿï¼Œè¯·å‹¿å…³é—­çª—å£...
-  echo.
-  call npm install
-  if errorlevel 1 (
-     echo.
-     echo [é”™è¯¯] ä¾èµ–å®‰è£…å¤±è´¥ã€‚
-     echo   å¸¸è§åŽŸå› ï¼šç½‘ç»œè®¿é—®ä¸åˆ° npm å®˜æ–¹æºã€‚
-     echo   å¯ä»¥å…ˆæ‰§è¡Œä¸‹é¢è¿™æ¡æ¢å›½å†…é•œåƒï¼Œå†é‡æ–°åŒå‡»æœ¬æ–‡ä»¶ï¼š
-     echo       npm config set registry https://registry.npmmirror.com
-     echo.
-     pause
-     exit /b 1
-  )
+for /f "tokens=*" %%v in ('"%NODE_EXE%" -v') do set "NODE_VER=%%v"
+echo       ÒÑÕÒµ½: %NODE_EXE%
+echo       °æ±¾  : %NODE_VER%
+
+REM ÅäÌ×µÄ npm
+for %%F in ("%NODE_EXE%") do set "NODE_DIR=%%~dpF"
+if exist "%NODE_DIR%npm.cmd" (
+  set "NPM_CMD=%NODE_DIR%npm.cmd"
+) else (
+  where npm >nul 2>nul && set "NPM_CMD=npm"
 )
 
-if not exist "dist\index.html" (
-  echo.
-  echo [é¦–æ¬¡è¿è¡Œ] æ­£åœ¨æž„å»ºå‰ç«¯æŽ§åˆ¶å°...
-  call npm run build
-  if errorlevel 1 (
-     echo.
-     echo [é”™è¯¯] å‰ç«¯æž„å»ºå¤±è´¥ï¼Œè¯·æŠŠä¸Šé¢çš„æŠ¥é”™ä¿¡æ¯å‘å‡ºæ¥ã€‚
-     pause
-     exit /b 1
-  )
-)
+REM ========== µÚ 2 ²½£º×°ÒÀÀµ ==========
+if exist "node_modules\express\package.json" goto :deps_ok
 
 echo.
-echo   âœ” å¯åŠ¨æˆåŠŸ
-echo   æŽ§åˆ¶å°åœ°å€: http://127.0.0.1:3721
-echo   ï¼ˆå…³é—­æœ¬çª—å£å³åœæ­¢æœåŠ¡ï¼‰
+echo [2/3] Ê×´ÎÔËÐÐ£¬ÕýÔÚ°²×°ÒÀÀµ£¨Ô¼ 10 Ãë£©...
+if not defined NPM_CMD (
+  echo       [¾¯¸æ] ÕÒ²»µ½ npm£¬Ìø¹ýÒÀÀµ°²×°¡£
+  echo              Èç¹ûÆô¶¯Ê§°Ü£¬Çë°²×°ÍêÕû°æ Node.js¡£
+  goto :deps_ok
+)
+call "%NPM_CMD%" install --omit=dev --no-audit --no-fund
+if errorlevel 1 (
+  echo.
+  echo   [Ê§°Ü] ÒÀÀµ°²×°³ö´í¡£
+  echo   Èç¹ûÊÇÍøÂçÎÊÌâ£¬¿ÉÒÔÏÈÖ´ÐÐ£º
+  echo      "%NPM_CMD%" config set registry https://registry.npmmirror.com
+  echo.
+  pause
+  exit /b 1
+)
+
+:deps_ok
+
+REM ========== µÚ 3 ²½£º¼ì²éÇ°¶Ë ==========
+if exist "dist\index.html" goto :ready
+
 echo.
+echo [3/3] Î´ÕÒµ½Ç°¶Ë²úÎï£¬ÕýÔÚ¹¹½¨...
+if not defined NPM_CMD goto :ready
+call "%NPM_CMD%" run build
+if errorlevel 1 echo       [¾¯¸æ] Ç°¶Ë¹¹½¨Ê§°Ü£¬¿ØÖÆÌ¨½çÃæ¿ÉÄÜ´ò²»¿ª¡£
+
+:ready
+echo.
+echo ============================================
+echo   Æô¶¯ÖÐ... ¿ØÖÆÌ¨µØÖ·: http://127.0.0.1:3721
+echo   ¹Ø±Õ±¾´°¿Ú¼´Í£Ö¹·þÎñ
+echo ============================================
+echo.
+
 start "" http://127.0.0.1:3721
-node server/index.js
+"%NODE_EXE%" server\index.js
+
+echo.
+echo ·þÎñÒÑÍ£Ö¹¡£
 pause
+exit /b 0
+
+
+REM ============================================================
+REM  ×Ó¹ý³Ì£º²éÕÒ Node
+REM ============================================================
+:find_node
+REM ¢Ù PATH Àï
+for /f "delims=" %%i in ('where node 2^>nul') do (
+  if not defined NODE_EXE set "NODE_EXE=%%i"
+)
+if defined NODE_EXE exit /b 0
+
+REM ¢Ú ³£¼û°²×°Î»ÖÃ
+for %%P in (
+  "%ProgramFiles%\nodejs\node.exe"
+  "%ProgramFiles(x86)%\nodejs\node.exe"
+  "%LOCALAPPDATA%\Programs\nodejs\node.exe"
+  "%LOCALAPPDATA%\nvs\node.exe"
+  "%APPDATA%\npm\node.exe"
+  "%SystemDrive%\nodejs\node.exe"
+  "%~dp0runtime\node.exe"
+) do (
+  if not defined NODE_EXE if exist %%P set "NODE_EXE=%%~P"
+)
+if defined NODE_EXE exit /b 0
+
+REM ¢Û ¾Æ¹ÝÒ»¼ü°ü×Ô´øµÄ node£¨Windows °æ SillyTavern ³£¼û½á¹¹£©
+for %%D in (
+  "%USERPROFILE%\Desktop"
+  "%USERPROFILE%\Downloads"
+  "%USERPROFILE%\Documents"
+) do (
+  for /d %%S in ("%%~D\SillyTavern*") do (
+    if not defined NODE_EXE if exist "%%~S\node\node.exe" set "NODE_EXE=%%~S\node\node.exe"
+  )
+)
+exit /b 0
+
+
+REM ============================================================
+REM  ×Ó¹ý³Ì£ºÏÂÔØ±ãÐ¯°æ Node
+REM ============================================================
+:download_node
+set "WT_NODE_VER=22.20.0"
+set "WT_ZIP=%TEMP%\worldtree-node.zip"
+set "WT_DIR=%TEMP%\worldtree-node-extract"
+set "WT_URL=https://npmmirror.com/mirrors/node/v%WT_NODE_VER%/node-v%WT_NODE_VER%-win-x64.zip"
+
+echo       ÏÂÔØµØÖ·: %WT_URL%
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri '%WT_URL%' -OutFile '%WT_ZIP%' -UseBasicParsing } catch { exit 1 }"
+if not exist "%WT_ZIP%" (
+  echo       [Ê§°Ü] ÏÂÔØÎ´Íê³É
+  exit /b 1
+)
+
+echo       ÕýÔÚ½âÑ¹...
+if exist "%WT_DIR%" rmdir /s /q "%WT_DIR%"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Expand-Archive -Path '%WT_ZIP%' -DestinationPath '%WT_DIR%' -Force } catch { exit 1 }"
+
+if not exist "runtime" mkdir "runtime"
+xcopy /E /I /Y /Q "%WT_DIR%\node-v%WT_NODE_VER%-win-x64\*" "runtime\" >nul 2>nul
+
+del "%WT_ZIP%" >nul 2>nul
+rmdir /s /q "%WT_DIR%" >nul 2>nul
+
+if exist "%~dp0runtime\node.exe" (
+  set "NODE_EXE=%~dp0runtime\node.exe"
+  echo       ÒÑ°²×°µ½±¾Ä¿Â¼ runtime\ £¨²»ÎÛÈ¾ÏµÍ³»·¾³£©
+)
+exit /b 0
