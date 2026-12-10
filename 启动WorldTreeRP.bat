@@ -18,12 +18,14 @@ if not exist "server\index.js" (
   exit /b 1
 )
 
-REM ========== 第 1 步：找 Node ==========
-echo [1/3] 查找 Node 运行环境...
+REM ========== 第 1 步：找 Node (>= 18) ==========
+echo [1/3] 查找 Node 运行环境 (需要 v18+)...
 
 call :find_node
+if defined NODE_EXE call :check_node_version
+
 if not defined NODE_EXE (
-  echo       没找到，准备自动下载（约 34 MB，仅首次需要）
+  echo       未找到可用的 Node v18+，准备自动下载便携版（约 34 MB，仅首次需要）
   call :download_node
 )
 
@@ -31,7 +33,7 @@ if not defined NODE_EXE (
   echo.
   echo   [失败] 无法获取 Node 运行环境。
   echo.
-  echo   请手动安装 Node.js 后重新双击本文件：
+  echo   请手动安装 Node.js (v18 或更高版本) 后重新双击本文件：
   echo     国内镜像  https://npmmirror.com/mirrors/node/
   echo     官网      https://nodejs.org/
   echo.
@@ -133,6 +135,22 @@ for %%D in (
   for /d %%S in ("%%~D\SillyTavern*") do (
     if not defined NODE_EXE if exist "%%~S\node\node.exe" set "NODE_EXE=%%~S\node\node.exe"
   )
+)
+exit /b 0
+
+
+REM ============================================================
+REM  子过程：校验 Node 版本 >= 18
+REM ============================================================
+:check_node_version
+set "NODE_MAJOR=0"
+for /f "tokens=1 delims=." %%a in ('"%NODE_EXE%" -v 2^>nul') do (
+  set "RAW_MAJ=%%a"
+)
+set "NODE_MAJOR=%RAW_MAJ:v=%"
+if %NODE_MAJOR% LSS 18 (
+  echo       [提示] 检测到旧版 Node (%RAW_MAJ%.x)，需要 v18+，将改用内置便携版。
+  set "NODE_EXE="
 )
 exit /b 0
 
