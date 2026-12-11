@@ -368,203 +368,218 @@ export default function App() {
               </div>
             </div>
 
-            <div className="config-section stack-sm">
-              <label className="check-row section-toggle">
-                <input
-                  type="checkbox"
-                  checked={Boolean(config.subAgentEnabled)}
-                  onChange={(e) => setConfig({ ...config, subAgentEnabled: e.target.checked })}
-                />
-                <span>🤖 子代理查树模式（省主模型额度）</span>
-              </label>
-
-              {config.subAgentEnabled && (
-                <div className="subagent-box stack-sm">
-                  <div className="field">
-                    <label>子代理 Base URL</label>
-                    <input
-                      value={config.subAgentBaseUrl || ''}
-                      onChange={(e) => setConfig({ ...config, subAgentBaseUrl: e.target.value })}
-                      placeholder="https://api.deepseek.com/v1"
-                    />
-                  </div>
-                  <div className="field">
-                    <label>子代理 Key（{config.hasSubAgentApiKey ? `已存 ${config.subAgentApiKeyMasked}` : '未配置'}）</label>
-                    <input
-                      type="password"
-                      value={newSubApiKey}
-                      onChange={(e) => setNewSubApiKey(e.target.value)}
-                      placeholder={config.hasSubAgentApiKey ? '已脱敏保护，填新值更换' : 'sk-...'}
-                    />
-                  </div>
-                  <div className="field">
-                    <div className="label-row">
-                      <span>子代理模型</span>
-                      <button className="ghost sm text-accent" onClick={() => handleFetchModels(true)} disabled={fetchingSubModels}>
-                        <RefreshCw size={11} /> {fetchingSubModels ? '拉取中…' : '拉取子模型'}
-                      </button>
-                    </div>
-                    {subModels.length > 0 ? (
-                      <select value={config.subAgentModel || ''} onChange={(e) => setConfig({ ...config, subAgentModel: e.target.value })}>
-                        <option value="">-- 选择子模型 --</option>
-                        {subModels.map((m) => (
-                          <option key={m} value={m}>{m}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        value={config.subAgentModel || ''}
-                        onChange={(e) => setConfig({ ...config, subAgentModel: e.target.value })}
-                        placeholder="如 deepseek-flash"
-                      />
-                    )}
-                  </div>
-                  <div className="grid-2-uneven">
-                    <div className="field">
-                      <label>主模型轮数</label>
-                      <select
-                        value={config.mainMaxRoundsAfterSubAgent || 1}
-                        onChange={(e) => setConfig({ ...config, mainMaxRoundsAfterSubAgent: Number(e.target.value) })}
-                      >
-                        <option value={1}>1 次（最省 · 直接写）</option>
-                        <option value={2}>2 次（可补查 1 次）</option>
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label>历史条数</label>
-                      <input
-                        type="number"
-                        min={2}
-                        max={20}
-                        value={config.subAgentHistoryTurns || 6}
-                        onChange={(e) => setConfig({ ...config, subAgentHistoryTurns: Number(e.target.value) || 6 })}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="config-section stack-sm">
-              <div className="section-title blue">思考模式 & 识图</div>
-              <div className="grid-2">
-                <div className="field">
-                  <label>查树轮思考</label>
-                  <select value={config.toolThinkingMode || 'disabled'} onChange={(e) => setConfig({ ...config, toolThinkingMode: e.target.value })}>
-                    <option value="disabled">强制关闭</option>
-                    <option value="low">low</option>
-                    <option value="passthrough">不干预</option>
-                  </select>
-                </div>
-                <div className="field">
-                  <label>正文轮思考</label>
-                  <select value={config.finalThinkingMode || 'disabled'} onChange={(e) => setConfig({ ...config, finalThinkingMode: e.target.value })}>
-                    <option value="disabled">强制关闭</option>
-                    <option value="low">low</option>
-                    <option value="passthrough">不干预</option>
-                  </select>
-                </div>
-              </div>
-              <div className="field">
-                <label>关思考附加 JSON</label>
-                <input
-                  className="mono"
-                  value={config.disableThinkingParamsJson || ''}
-                  onChange={(e) => setConfig({ ...config, disableThinkingParamsJson: e.target.value })}
-                />
-              </div>
-              <button className="full-btn" onClick={handleTestThinking} disabled={testingThinking}>
-                <FlaskConical size={14} /> {testingThinking ? '正在实测…' : '实测哪个参数能真正关思考'}
-              </button>
-
-              {thinkingReport && (
-                <div className="stack-xs">
-                  {thinkingReport.results.map((r, i) => (
-                    <div className={`probe-card ${r.thinkingDisabled ? 'ok' : ''}`} key={i}>
-                      <div className="row-between">
-                        <span className={r.thinkingDisabled ? 'text-accent' : ''}>
-                          {r.ok ? (r.thinkingDisabled ? '✅ 已关思考' : '⚠️ 仍在思考') : `❌ ${r.status}`} · {r.label}
-                        </span>
-                        {r.ok && (
-                          <button
-                            className="ghost sm text-accent"
-                            onClick={() => saveConfigNow({ ...config, disableThinkingParamsJson: r.paramsJson })}
-                          >
-                            采用
-                          </button>
-                        )}
-                      </div>
-                      <div className="muted-xs">{r.durationMs}ms · {r.detail}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={Boolean(config.streamTraceToReasoning)}
-                  onChange={(e) => setConfig({ ...config, streamTraceToReasoning: e.target.checked })}
-                />
-                <span>查树时向酒馆思考框推送 [检索] 日志</span>
-              </label>
-
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={config.enableGatewayLogs !== false}
-                  onChange={(e) => saveConfigNow({ ...config, enableGatewayLogs: e.target.checked })}
-                />
-                <span>
-                  把审计日志写入本地 <code>data/logs/</code>
-                  {config.enableGatewayLogs === false ? (
-                    <strong className="text-accent"> （已关闭：不写盘任何记录）</strong>
-                  ) : (
-                    <span className="muted-xs">
-                      {' '}
-                      · 仅记录轮数、字数、token、调用了哪个工具与检索关键词，
-                      不记录对话正文、不记录世界书原文、不联网上传
-                    </span>
-                  )}
+            <details className="config-accordion">
+              <summary>
+                <span>🤖 子代理查树（省主模型额度）</span>
+                <span className={`badge ${config.subAgentEnabled ? 'blue' : ''}`}>
+                  {config.subAgentEnabled ? '已启用' : '未启用'}
                 </span>
-              </label>
-
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={Boolean(config.supportsVision)}
-                  onChange={(e) => saveConfigNow({ ...config, supportsVision: e.target.checked })}
-                />
-                <span>
-                  模型支持识图（{config.supportsVision ? <strong className="text-accent">视觉模式</strong> : '纯文本：图片隐身'}）
-                </span>
-              </label>
-
-              {config.supportsVision && (
-                <label className="check-row indent text-blue">
+              </summary>
+              <div className="config-accordion-body stack-sm">
+                <label className="check-row section-toggle">
                   <input
                     type="checkbox"
-                    checked={config.autoAttachImages !== false}
-                    onChange={(e) => saveConfigNow({ ...config, autoAttachImages: e.target.checked })}
+                    checked={Boolean(config.subAgentEnabled)}
+                    onChange={(e) => setConfig({ ...config, subAgentEnabled: e.target.checked })}
                   />
-                  <span>展开块/条目时自动附带关联图片（推荐）</span>
+                  <span>开启子代理查树模式</span>
                 </label>
-              )}
-            </div>
 
-            <div className="config-section stack-sm">
-              <div className="field">
-                <label>本机酒馆 data/default-user 目录</label>
-                <input
-                  value={config.sillyTavernDataDir || ''}
-                  onChange={(e) => setConfig({ ...config, sillyTavernDataDir: e.target.value })}
-                  placeholder="例如 C:\Tavern\SillyTavern\data\default-user"
-                />
+                {config.subAgentEnabled && (
+                  <div className="subagent-box stack-sm">
+                    <div className="field">
+                      <label>子代理 Base URL</label>
+                      <input
+                        value={config.subAgentBaseUrl || ''}
+                        onChange={(e) => setConfig({ ...config, subAgentBaseUrl: e.target.value })}
+                        placeholder="https://api.deepseek.com/v1"
+                      />
+                    </div>
+                    <div className="field">
+                      <label>子代理 Key（{config.hasSubAgentApiKey ? `已存 ${config.subAgentApiKeyMasked}` : '未配置'}）</label>
+                      <input
+                        type="password"
+                        value={newSubApiKey}
+                        onChange={(e) => setNewSubApiKey(e.target.value)}
+                        placeholder={config.hasSubAgentApiKey ? '已脱敏保护，填新值更换' : 'sk-...'}
+                      />
+                    </div>
+                    <div className="field">
+                      <div className="label-row">
+                        <span>子代理模型</span>
+                        <button className="ghost sm text-accent" onClick={() => handleFetchModels(true)} disabled={fetchingSubModels}>
+                          <RefreshCw size={11} /> {fetchingSubModels ? '拉取中…' : '拉取子模型'}
+                        </button>
+                      </div>
+                      {subModels.length > 0 ? (
+                        <select value={config.subAgentModel || ''} onChange={(e) => setConfig({ ...config, subAgentModel: e.target.value })}>
+                          <option value="">-- 选择子模型 --</option>
+                          {subModels.map((m) => (
+                            <option key={m} value={m}>{m}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          value={config.subAgentModel || ''}
+                          onChange={(e) => setConfig({ ...config, subAgentModel: e.target.value })}
+                          placeholder="如 deepseek-flash"
+                        />
+                      )}
+                    </div>
+                    <div className="grid-2-uneven">
+                      <div className="field">
+                        <label>主模型轮数</label>
+                        <select
+                          value={config.mainMaxRoundsAfterSubAgent || 1}
+                          onChange={(e) => setConfig({ ...config, mainMaxRoundsAfterSubAgent: Number(e.target.value) })}
+                        >
+                          <option value={1}>1 次（最省 · 直接写）</option>
+                          <option value={2}>2 次（可补查 1 次）</option>
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label>历史条数</label>
+                        <input
+                          type="number"
+                          min={2}
+                          max={20}
+                          value={config.subAgentHistoryTurns || 6}
+                          onChange={(e) => setConfig({ ...config, subAgentHistoryTurns: Number(e.target.value) || 6 })}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-              <button className="full-btn" onClick={handleImportST} disabled={importing}>
-                <Download size={13} /> {importing ? '同步中…' : '从酒馆目录同步世界书（保留备注）'}
-              </button>
-            </div>
+            </details>
+
+            <details className="config-accordion">
+              <summary>
+                <span>🧠 思考控制 · 识图 · 隐私日志</span>
+                <span className="badge blue">
+                  {config.supportsVision ? '视觉' : '纯文本'}
+                </span>
+              </summary>
+              <div className="config-accordion-body stack-sm">
+                <div className="grid-2">
+                  <div className="field">
+                    <label>查树轮思考</label>
+                    <select value={config.toolThinkingMode || 'disabled'} onChange={(e) => setConfig({ ...config, toolThinkingMode: e.target.value })}>
+                      <option value="disabled">强制关闭</option>
+                      <option value="low">low</option>
+                      <option value="passthrough">不干预</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label>正文轮思考</label>
+                    <select value={config.finalThinkingMode || 'disabled'} onChange={(e) => setConfig({ ...config, finalThinkingMode: e.target.value })}>
+                      <option value="disabled">强制关闭</option>
+                      <option value="low">low</option>
+                      <option value="passthrough">不干预</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="field">
+                  <label>关思考附加 JSON</label>
+                  <input
+                    className="mono"
+                    value={config.disableThinkingParamsJson || ''}
+                    onChange={(e) => setConfig({ ...config, disableThinkingParamsJson: e.target.value })}
+                  />
+                </div>
+                <button className="full-btn" onClick={handleTestThinking} disabled={testingThinking}>
+                  <FlaskConical size={14} /> {testingThinking ? '正在实测…' : '实测哪个参数能真正关思考'}
+                </button>
+
+                {thinkingReport && (
+                  <div className="stack-xs">
+                    {thinkingReport.results.map((r, i) => (
+                      <div className={`probe-card ${r.thinkingDisabled ? 'ok' : ''}`} key={i}>
+                        <div className="row-between">
+                          <span className={r.thinkingDisabled ? 'text-accent' : ''}>
+                            {r.ok ? (r.thinkingDisabled ? '✅ 已关思考' : '⚠️ 仍在思考') : `❌ ${r.status}`} · {r.label}
+                          </span>
+                          {r.ok && (
+                            <button
+                              className="ghost sm text-accent"
+                              onClick={() => saveConfigNow({ ...config, disableThinkingParamsJson: r.paramsJson })}
+                            >
+                              采用
+                            </button>
+                          )}
+                        </div>
+                        <div className="muted-xs">{r.durationMs}ms · {r.detail}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(config.streamTraceToReasoning)}
+                    onChange={(e) => setConfig({ ...config, streamTraceToReasoning: e.target.checked })}
+                  />
+                  <span>查树时向酒馆思考框推送 [检索] 日志</span>
+                </label>
+
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={config.enableGatewayLogs !== false}
+                    onChange={(e) => saveConfigNow({ ...config, enableGatewayLogs: e.target.checked })}
+                  />
+                  <span>
+                    把审计日志写入本地 <code>data/logs/</code>
+                    {config.enableGatewayLogs === false && (
+                      <strong className="text-accent"> （已关闭）</strong>
+                    )}
+                  </span>
+                </label>
+
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(config.supportsVision)}
+                    onChange={(e) => saveConfigNow({ ...config, supportsVision: e.target.checked })}
+                  />
+                  <span>
+                    模型支持识图（{config.supportsVision ? <strong className="text-accent">视觉模式</strong> : '纯文本：图片隐身'}）
+                  </span>
+                </label>
+
+                {config.supportsVision && (
+                  <label className="check-row indent text-blue">
+                    <input
+                      type="checkbox"
+                      checked={config.autoAttachImages !== false}
+                      onChange={(e) => saveConfigNow({ ...config, autoAttachImages: e.target.checked })}
+                    />
+                    <span>展开块/条目时自动附带关联图片（推荐）</span>
+                  </label>
+                )}
+              </div>
+            </details>
+
+            <details className="config-accordion">
+              <summary>
+                <span>📥 从本机酒馆目录批量同步</span>
+                <span className="muted-xs">展开</span>
+              </summary>
+              <div className="config-accordion-body stack-sm">
+                <div className="field">
+                  <label>本机酒馆 data/default-user 目录</label>
+                  <input
+                    value={config.sillyTavernDataDir || ''}
+                    onChange={(e) => setConfig({ ...config, sillyTavernDataDir: e.target.value })}
+                    placeholder="例如 C:\Tavern\SillyTavern\data\default-user"
+                  />
+                </div>
+                <button className="full-btn" onClick={handleImportST} disabled={importing}>
+                  <Download size={13} /> {importing ? '同步中…' : '从酒馆目录同步世界书（保留备注）'}
+                </button>
+              </div>
+            </details>
 
             <div className="muted-xs" style={{ textAlign: 'center', padding: '4px 0 8px', opacity: 0.8 }}>
               WorldTree RP v1.1 · © 2026 Guanning0713 · MIT License

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WorldTree RP 使用教程 v1.0 · 酒馆 + 世界树 Agent 保姆级喂饭手册</title>
+  <title>WorldTree RP 使用教程 v1.1 · 3 分钟上手指南</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = { darkMode: 'class' };
@@ -14,24 +14,23 @@
       font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Roboto, sans-serif;
       transition: background-color 0.25s ease, color 0.25s ease;
     }
-    .section-underline::after {
-      content: '';
-      display: block;
-      width: 3rem;
-      height: 4px;
-      background: #10b981;
-      border-radius: 99px;
-      margin-top: 0.45rem;
-    }
     code {
       font-family: 'JetBrains Mono', Consolas, monospace;
       font-size: 0.85em;
     }
-    .step-card {
-      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    details > summary {
+      list-style: none;
+      cursor: pointer;
     }
-    .step-card:hover {
-      transform: translateY(-2px);
+    details > summary::-webkit-details-marker {
+      display: none;
+    }
+    details[open] .chev {
+      transform: rotate(90deg);
+    }
+    .chev {
+      transition: transform 0.2s ease;
+      display: inline-block;
     }
   </style>
 </head>
@@ -39,625 +38,283 @@
 
   <!-- Sticky Top Header -->
   <header class="sticky top-0 z-40 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-15 py-2.5 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white text-xl shadow-md">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white text-lg shadow">
           🌳
         </div>
         <div>
-          <h1 class="text-base sm:text-lg font-bold text-gray-900 dark:text-white leading-tight">WorldTree RP v1.0</h1>
-          <p class="text-xs text-gray-500 dark:text-gray-400">酒馆 + 世界树 Agent 保姆级喂饭手册</p>
+          <h1 class="text-base font-bold text-gray-900 dark:text-white leading-tight">WorldTree RP v1.1</h1>
+          <p class="text-xs text-gray-500 dark:text-gray-400">酒馆 + 世界树 Agent 极简上手手册</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-2">
+        <a href="./advanced.html" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-medium transition">📖 完整进阶手册</a>
         <button
-          id="theme-toggle"
           onclick="toggleDarkMode()"
-          class="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-sm transition"
-          title="切换深色 / 浅色模式"
+          class="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-xs sm:text-sm transition"
         >
           <span id="theme-icon">☀️ 浅色</span>
         </button>
         <button
-          onclick="openModal()"
-          class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium shadow-sm transition"
+          onclick="document.getElementById('about-modal').classList.remove('hidden')"
+          class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium transition"
         >
-          v1.0 说明
+          v1.1 说明
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-10">
 
-    <!-- Hero Banner -->
-    <section class="mb-12 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-6 sm:p-10 text-white shadow-xl">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-xs font-semibold mb-4">
-        <span>✨ 正式可用版 v1.0</span>
+    <!-- Compact Hero -->
+    <section class="rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-6 sm:p-8 text-white shadow-lg">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-xs font-semibold mb-3">
+        <span>✨ 零侵入酒馆</span>
         <span>·</span>
-        <span>兼容 SillyTavern 1.18+ / MVU / 正则 / EJS</span>
+        <span>兼容 MVU / 正则 / EJS</span>
+        <span>·</span>
+        <span>要求上游模型支持工具调用</span>
       </div>
-      <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight mb-3">
-        告别百万字世界书全量轰炸，让 AI 自己「按需翻树」
+      <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
+        让 AI 像翻书一样「按需查世界书」，不再全量轰炸上下文
       </h2>
-      <p class="text-sm sm:text-base text-emerald-50 max-w-3xl leading-relaxed mb-6">
-        <strong>WorldTree RP</strong> 是一个零侵入酒馆的本地 Agent 网关 + 世界树知识仓库。保留你原本的酒馆角色卡、预设、MVU 变量、正则美化和所有插件，只把「读设定」从死板的关键词触发，升级成 AI 自主的<strong>「短概括 → 长概括分块目录 → 精准取块与看图」</strong>三级下钻检索！
+      <p class="text-sm text-emerald-50 max-w-2xl leading-relaxed">
+        不用懂复杂概念——<strong>先按下面 3 步跑起来聊两句</strong>，后面的进阶功能（省钱子代理、按块切分、看图、手机 Termux）用顺手了再点开看！
       </p>
-      <div class="flex flex-wrap gap-2 text-xs font-medium">
-        <span class="px-3 py-1.5 rounded-full bg-white/15 border border-white/20">🛡️ 零侵入酒馆（MVU/正则全保留）</span>
-        <span class="px-3 py-1.5 rounded-full bg-white/15 border border-white/20">🌳 三级世界树按块检索</span>
-        <span class="px-3 py-1.5 rounded-full bg-white/15 border border-white/20">🤖 子代理查树省 75% 贵额度</span>
-        <span class="px-3 py-1.5 rounded-full bg-white/15 border border-white/20">🖼️ 视觉按需看图 · 纯文本隐身</span>
-        <span class="px-3 py-1.5 rounded-full bg-white/15 border border-white/20">📱 PC + 手机局域网多端</span>
-      </div>
     </section>
 
-    <!-- Highlights Grid -->
-    <section class="mb-14 rounded-2xl bg-gradient-to-br from-teal-50 to-cyan-50 dark:from-teal-900/20 dark:to-cyan-900/20 border border-teal-200 dark:border-teal-800/50 p-6">
-      <div class="flex items-center justify-between flex-wrap gap-2 mb-5">
-        <h3 class="text-lg font-bold text-teal-900 dark:text-teal-200">🚀 v1.0 核心亮点 · 一眼看懂它能干嘛</h3>
-        <span class="text-xs px-2.5 py-1 rounded-full bg-teal-600 text-white font-semibold">要求上游模型支持 Function Calling</span>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div class="step-card bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-100 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2.5 mb-2">
-            <span class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">1</span>
-            <h4 class="font-bold text-sm text-gray-900 dark:text-white">三级下钻 · 只读 1% 仓库</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            查词只给短概括 → 重要再看长概括（块目录）→ 精准只取当前剧情需要的 2~3 块原文。1 万字人物卡只读 800 字，绝不剧透暗线。
-          </p>
-        </div>
-
-        <div class="step-card bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-100 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2.5 mb-2">
-            <span class="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">2</span>
-            <h4 class="font-bold text-sm text-gray-900 dark:text-white">子代理查树 · 省 75% 额度</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            可用便宜模型（如 DeepSeek）跑 3~4 轮查全设定，贵模型（如 Gemini/Claude）永远只调 <strong>1 次</strong> 直接出正文，还能选 2 次查漏补缺。
-          </p>
-        </div>
-
-        <div class="step-card bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-100 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2.5 mb-2">
-            <span class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">3</span>
-            <h4 class="font-bold text-sm text-gray-900 dark:text-white">宁可认不出，绝不乱认</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            去标点符号与数字后严格精确匹配，不做乱塞设定的模糊向量检索；找不到时按枝干翻看「一句话现实类比备注」精准定位。
-          </p>
-        </div>
-
-        <div class="step-card bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-100 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2.5 mb-2">
-            <span class="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">4</span>
-            <h4 class="font-bold text-sm text-gray-900 dark:text-white">块级配图 & 视觉自动带图</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            可给「外貌」块单独配三视图、给「衣柜」配服装图（5MB 限额 + 自动压缩）。视觉模型展开块自动带图；纯文本模型彻底隐身图片。
-          </p>
-        </div>
-
-        <div class="step-card bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-100 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2.5 mb-2">
-            <span class="w-8 h-8 rounded-lg bg-pink-100 dark:bg-pink-900/40 text-pink-600 dark:text-pink-400 flex items-center justify-center font-bold">5</span>
-            <h4 class="font-bold text-sm text-gray-900 dark:text-white">防双份体检 & 一键测关思考</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            实时扫描酒馆发来的 Prompt 有没有漏关三层世界书；内置实测按钮验证哪个参数真正关掉思考模式，绝不白烧思考费。
-          </p>
-        </div>
-
-        <div class="step-card bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-100 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2.5 mb-2">
-            <span class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">6</span>
-            <h4 class="font-bold text-sm text-gray-900 dark:text-white">酒馆实时状态栏 & 多端安全</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            自带酒馆轻量桥梁插件，右下角实时看查树轨迹与缓存命中率；PC + 手机同 Wi-Fi 自动适配，非本机强制口令 + API Key 永不回传明文。
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Quick Pre-install Checklist -->
-    <section class="mb-14 rounded-2xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/50 p-6">
-      <h3 class="text-base font-bold text-blue-900 dark:text-blue-200 mb-3">📋 上手前检查清单（只要 3 样东西）</h3>
-      <ul class="space-y-2 text-sm text-gray-700 dark:text-gray-300">
-        <li class="flex items-start gap-2">
-          <span class="text-blue-600 dark:text-blue-400 font-bold">✓</span>
-          <span><strong>已安装 Node.js</strong>（能跑酒馆 SillyTavern 就说明你电脑/Termux 里已经有了，推荐 Node 18+）。</span>
-        </li>
-        <li class="flex items-start gap-2">
-          <span class="text-blue-600 dark:text-blue-400 font-bold">✓</span>
-          <span><strong>至少 1 个支持工具调用（Function Calling）的 OpenAI 兼容 API</strong>（如 DeepSeek、Gemini 反代、Claude 反代、OpenRouter 等）。</span>
-        </li>
-        <li class="flex items-start gap-2">
-          <span class="text-blue-600 dark:text-blue-400 font-bold">✓</span>
-          <span><strong>你自己的酒馆世界书 JSON</strong>（无论几万字还是上百万字，原文件只读导入，绝不修改你的原世界书）。</span>
-        </li>
-      </ul>
-      <div class="mt-4 rounded-xl bg-amber-50 dark:bg-amber-900/25 border border-amber-200 dark:border-amber-700/50 p-3.5 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-        <strong>💡 重要：</strong>装好或修改后端配置后，记得刷新酒馆页面（<code>Ctrl + F5</code>）；如果你在酒馆里改了原世界书，记得回控制台点一下「从酒馆目录同步世界书」。
-      </div>
-    </section>
-
-    <!-- Section 0: Installation -->
-    <section class="mb-16" id="sec-0">
-      <div class="flex items-center gap-3 mb-6">
-        <span class="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-sm shadow">0</span>
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white section-underline">保姆级安装与接入（5 步跑通）</h2>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">1</span>
-            <h4 class="font-bold text-sm">启动 WorldTree 网关</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            <strong>Windows</strong>：直接双击根目录的 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">启动WorldTreeRP.bat</code>（首次会自动装依赖并构建前端）。<br />
-            <strong>Mac / Linux / 安卓 Termux</strong>：在项目根目录依次执行 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">npm install && npm run build && npm start</code>。<br />
-            看到终端打出 <code>Listening on 0.0.0.0:3721</code>，浏览器打开 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">http://127.0.0.1:3721</code> 即成功。
-          </p>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">2</span>
-            <h4 class="font-bold text-sm">填上游 API 并测关思考</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            1. 控制台左侧「主模型上游 API」填入你的 <strong>Base URL</strong>（需含 <code>/v1</code>）和 <strong>API Key</strong>。<br />
-            2. 点 <strong>拉取模型</strong> 选好支持工具调用（Function Calling）的模型（若通过网页桥接跑 Gemini 看不到正文，模型名请带 <code>-low</code> 后缀）→ 点左上角 <strong>保存</strong>。<br />
-            3. 点 <strong>实测哪个参数能真正关思考</strong>，等 3 秒看结果，把显示 <span class="text-emerald-500 font-semibold">✅ 已关思考（思考字数: 0）</span> 的那项点 <strong>采用</strong>。
-          </p>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">3</span>
-            <h4 class="font-bold text-sm">导入世界书 & 勾选启用</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            在左侧填你的酒馆 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">data/default-user</code> 目录并点「同步世界书」，或直接点右侧顶部 <strong>↑ 上传</strong> 单个世界书 JSON。在右侧勾选要启用的世界书枝干。
-          </p>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">4</span>
-            <h4 class="font-bold text-sm">把酒馆 API 指向本地网关</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            打开酒馆 → 点顶部插头图标进入 <strong>API 连接</strong> → API 类型选 <strong>Chat Completion</strong> → 来源选 <strong>Custom (OpenAI-compatible)</strong> → Custom Endpoint 填 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">http://127.0.0.1:3721/v1</code> → 本机 API Key 随便填（如 <code>123</code>）→ 点「连接」刷出模型并选中。
-          </p>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">5</span>
-            <h4 class="font-bold text-sm">关掉酒馆里对应的原世界书</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            在酒馆里取消勾选已导入世界树的那几本世界书（看下方红色提醒检查三层）。回到酒馆发一句包含设定的话，切到控制台中间看 <strong>「Prompt 体检」</strong>：显示绿勾「未检测到重复」且下方出现 <code>search_tree / read_nodes</code> 轨迹，即 100% 跑通！
-          </p>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">6</span>
-            <h4 class="font-bold text-sm">（可选）装酒馆实时状态栏</h4>
-          </div>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            在酒馆点顶部 <strong>扩展 → 安装扩展程序</strong>，直接粘贴：<br />
-            <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 break-all">https://github.com/Guanning0713/worldtree-bridge</code><br />
-            点安装并刷新酒馆，右下角即出现 🌳 实时状态栏（可一键弹出世界树管理台）。
-          </p>
-        </div>
-      </div>
-
-      <!-- Red Warning Callout -->
-      <div class="rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/50 p-4 text-xs sm:text-sm text-red-900 dark:text-red-200 leading-relaxed">
-        <strong>🚨 注意！酒馆的世界书藏在三层里，务必关干净：</strong>
-        <span class="block mt-1">
-          ① <strong>全局世界书</strong>（世界书面板顶部多选框） · ② <strong>角色卡绑定世界书</strong>（角色卡片上的地球图标） · ③ <strong>聊天/群组绑定世界书</strong>。
-          如果不确定有没有漏关，发一轮消息后看网关监控台的 <strong>「Prompt 体检」</strong>——一旦漏关它会直接标红点名哪几条重复了！
-        </span>
-      </div>
-    </section>
-
-    <!-- Section 1: Core Concept -->
-    <section class="mb-16" id="sec-1">
-      <div class="flex items-center gap-3 mb-6">
-        <span class="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-sm shadow">1</span>
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white section-underline">为什么要用「世界树三级下钻」？</h2>
-      </div>
-
-      <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 border border-amber-200 dark:border-amber-800/50 p-5 mb-6 text-sm leading-relaxed">
-        <h3 class="font-bold text-amber-900 dark:text-amber-200 mb-2">🌰 举个最直白的例子：「我下楼喝了瓶维斯酒，准备去中宫地下鬼市」</h3>
-        <ol class="list-decimal list-inside space-y-1.5 text-gray-700 dark:text-gray-300">
-          <li><strong>第 1 层（短概括）</strong>：AI 调 <code>search_tree(["维斯酒", "中宫"])</code>，只看到两句超短类比：
-            <br /><span class="text-xs text-gray-500 dark:text-gray-400 ml-5">· 维斯酒：类似带草药味的黄酒，底层工人常喝（仅顺嘴一提 → 够了，不展开！）</span>
-            <br /><span class="text-xs text-gray-500 dark:text-gray-400 ml-5">· 中宫：类似赛博不夜城+政治中枢，共 10 块（马上要去 → 需要展开！）</span>
-          </li>
-          <li><strong>第 2 层（长概括 / 块目录）</strong>：AI 调 <code>read_nodes(["万象谱·地理志/中宫"])</code>，拿到 10 个分块的浓缩目录（地形、气候、水文、居民与社会、神代遗迹……）。</li>
-          <li><strong>第 3 层（精准取块原文）</strong>：AI 只挑本轮去鬼市需要的 <code>中宫#居民与社会</code> 和 <code>中宫#神代遗迹</code> 这 <strong>2 块（约 566 字）</strong>，其余 2600 字无关地理水文彻底看不见！</li>
-          <li><strong>一口气出正文</strong>：信息取齐后，AI 严格按照你的酒馆预设、MVU 变量和正则格式输出完整正文。</li>
-        </ol>
-      </div>
-
-      <div class="overflow-x-auto bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
-        <table class="w-full text-left text-xs sm:text-sm">
-          <thead class="bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
-            <tr>
-              <th class="px-4 py-3 font-semibold">方案</th>
-              <th class="px-4 py-3 font-semibold">查得准不准</th>
-              <th class="px-4 py-3 font-semibold">上下文开销</th>
-              <th class="px-4 py-3 font-semibold">前缀缓存 & MVU 兼容</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-            <tr>
-              <td class="px-4 py-3 font-medium">传统全量蓝灯</td>
-              <td class="px-4 py-3 text-gray-500">全塞进去，AI 注意力被稀释</td>
-              <td class="px-4 py-3 text-red-500 font-medium">极高（每轮几万~十几万字）</td>
-              <td class="px-4 py-3 text-gray-500">兼容 MVU，但贵且容易忘设定</td>
-            </tr>
-            <tr>
-              <td class="px-4 py-3 font-medium">传统绿灯关键词</td>
-              <td class="px-4 py-3 text-amber-500">纯死板匹配，换个说法就漏</td>
-              <td class="px-4 py-3 text-amber-500">中等（整条 1 万字一次塞入）</td>
-              <td class="px-4 py-3 text-red-500">每轮动态增减条目 → 缓存全灭</td>
-            </tr>
-            <tr class="bg-emerald-50/50 dark:bg-emerald-900/15">
-              <td class="px-4 py-3 font-bold text-emerald-700 dark:text-emerald-400">🌳 WorldTree RP</td>
-              <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400 font-semibold">AI 自主查词 + 翻备注 + 按块下钻</td>
-              <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400 font-semibold">极低（实测单轮仅读 ~1% 仓库）</td>
-              <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400 font-semibold">前缀静态 60%+ 缓存命中 · MVU/正则 100% 完好</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Section 2: Sub-Agent Mode -->
-    <section class="mb-16" id="sec-2">
-      <div class="flex items-center gap-3 mb-6">
-        <span class="w-8 h-8 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow">2</span>
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white section-underline">🤖 子代理查树模式（省 75% 贵模型额度）</h2>
-      </div>
-
-      <p class="text-sm text-gray-600 dark:text-gray-300 mb-5 leading-relaxed">
-        如果你写正文用的是 <strong>按次计费或额度很贵的模型</strong>（如 Gemini Pro / Claude Sonnet），让它自己查 3 轮树 + 写 1 次正文 = 每轮消耗 4 次贵额度。开启左侧的 <strong>「🤖 子代理查树模式」</strong>，就能组建黄金搭档：
-      </p>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-indigo-200 dark:border-indigo-800/60 shadow-sm">
-          <h4 class="font-bold text-sm text-indigo-600 dark:text-indigo-400 mb-2">🔍 便宜子代理（推荐 DeepSeek）干什么？</h4>
-          <ul class="space-y-1.5 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            <li>• 只吃 <strong>前 800 字基础背景 + 最近 6 条对话</strong>，不吃 1.6 万字文风预设，便宜且专心。</li>
-            <li>• 专职跑 2~5 轮 <code>search_tree → browse_tree → read_nodes</code>，把相关文字块和图片路径全找齐。</li>
-            <li>• <strong>绝不传图片字节给子代理</strong>，0 视觉费用浪费！</li>
-            <li>• <strong class="text-amber-500">省钱提醒：</strong>子代理必须选比主模型<strong>更便宜</strong>的模型（例如 DeepSeek-Flash 配 Gemini/Claude）；如果主模型和子代理配同一个模型，只起到隔离上下文作用，并不会省钱。</li>
-          </ul>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-emerald-200 dark:border-emerald-800/60 shadow-sm">
-          <h4 class="font-bold text-sm text-emerald-600 dark:text-emerald-400 mb-2">✍️ 顶级主模型（Gemini / Claude）干什么？</h4>
-          <ul class="space-y-1.5 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            <li>• 网关把子代理找到的原始设定块（用 <code>&lt;worldtree_retrieved_lore&gt;</code> 强分隔）与图片直接拼进最后一条 user 消息，<strong>不破坏主模型前缀缓存</strong>。</li>
-            <li>• <strong>轮数设为 1 次（默认最省）</strong>：主模型只调用 1 次直接写完整正文。</li>
-            <li>• <strong>轮数设为 2 次（查漏补缺）</strong>：主模型觉得够了直接 1 次写完，觉得漏了重要设定还能自己补查 1 次！</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- Section 3: Chunking, Analogy Summaries & Backups -->
-    <section class="mb-16" id="sec-3">
-      <div class="flex items-center gap-3 mb-6">
-        <span class="w-8 h-8 rounded-full bg-purple-600 text-white font-bold flex items-center justify-center text-sm shadow">3</span>
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white section-underline">世界树整理：双模式切块、类比备注与备份</h2>
+    <!-- 3-Step Quickstart (Always Visible, Super Clean) -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <h3 class="text-xl font-bold text-gray-900 dark:text-white">⚡ 3 分钟极速上手（新手只看这 3 步！）</h3>
+        <span class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">零门槛 · 3 步跑通</span>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <div class="text-xs font-bold text-blue-500 mb-1">✂️ 剪刀图标 · 双模式切块</div>
-          <h4 class="font-bold text-sm mb-2">乱格式世界书也能秒变清晰分块</h4>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            • <strong>模式 1（本地规则）</strong>：免费秒切，支持 Markdown 标题、冒号缩进、或你在正文里手敲 <code>=== 块名 ===</code> / <code>---</code> 精准切分。<br />
-            • <strong>模式 2A（AI 无损锚点）</strong>：原文一字不改，AI 定位切分点并顺手写好块短概括。<br />
-            • <strong>模式 2B（AI 中文 YAML 重排）</strong>：专治极乱纯散文。<br />
-            • 块列表内支持直接 <strong>✂️ 光标拆分</strong> 与 <strong>⬇️ 合并下块</strong>，不影响其他块备注！
-          </p>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <div class="text-xs font-bold text-emerald-500 mb-1">🪄 魔法棒图标 · 一句话类比备注</div>
-          <h4 class="font-bold text-sm mb-2">让 AI 一眼秒懂该不该展开</h4>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            点右上角 🪄 魔法棒，可按单个枝干或全库批量生成 15~32 字的<strong>现实类比短概括</strong>（如「这个世界的高铁」「赛博不夜城政治中枢」）。<br />
-            4 并发 + 自动关思考 + 每条实时落盘，随时可暂停，下次自动跳过已生成的条目断点续跑。
-          </p>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <div class="text-xs font-bold text-amber-500 mb-1">⏪ 时钟图标 · 自动备份与多端导出</div>
-          <h4 class="font-bold text-sm mb-2">怎么折腾都不会丢设定</h4>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            每次执行切块、批量生成备注、重新同步世界书前，系统都会<strong>自动存一份带时间戳的快照</strong>（最多留 25 份），随时一键还原。<br />
-            点 <strong>⬇️ 导出 / ⬆️ 导入</strong> 可把整棵世界树打包成单个 JSON 存到手机或网盘，跨设备秒迁移。
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Section 4: Pinning & Images -->
-    <section class="mb-16" id="sec-4">
-      <div class="flex items-center gap-3 mb-6">
-        <span class="w-8 h-8 rounded-full bg-amber-500 text-white font-bold flex items-center justify-center text-sm shadow">4</span>
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white section-underline">📌 原地常驻层 & 🖼️ 按需看图系统</h2>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <h4 class="font-bold text-sm mb-2">📌 建议挑 3~5 条地基设定点亮常驻</h4>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            在右侧世界树列表里，<strong>不用点进条目</strong>，直接点击每条右边的 <strong>📌 图钉按钮</strong> 即可原地切换常驻（亮黄 = 常驻，灰 = 按需）。顶部实时显示 <code>📌 常驻：X 条 (Y 字)</code>。把最核心的世界观总纲和主角基础设成常驻，AI 写正文底气更足、文风更稳！
-          </p>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <h4 class="font-bold text-sm mb-2">🖼️ 给「条目」或「单个分块」配图（三视图/地图/服装）</h4>
-          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            • 单条目最多 <strong>30 张</strong>，单张上限 <strong>5MB</strong>（浏览器自动压缩长边至 1280px），上传时<strong>必填名称与备注</strong>。<br />
-            • <strong>视觉模型</strong>（开启「模型支持识图」+「展开自动带图」）：展开带图块时自动附上参考图，也可点名 <code>@img:图片名</code> 查看。<br />
-            • <strong>纯文本模型</strong>（如 DeepSeek）：保持关闭识图，图片彻底隐身，不浪费任何轮次。
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Section 5: Multi-Device & Security -->
-    <section class="mb-16" id="sec-5">
-      <div class="flex items-center gap-3 mb-6">
-        <span class="w-8 h-8 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center text-sm shadow">5</span>
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white section-underline">📱 PC + 手机多端使用与安全防线</h2>
-      </div>
-
-      <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-3 text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-        <p><strong>1. 电脑本机免密，非本机强制口令：</strong>在电脑 <code>http://127.0.0.1:3721</code> 免密直用；未设口令时，任何局域网/公网设备访问都会被直接 <code>403</code> 拒绝。</p>
-        <p><strong>2. 手机连电脑的 2 步配置：</strong>在电脑控制台左侧填一个 <strong>「🔒 多端访问口令」</strong> 并保存 → 同一 Wi-Fi 下手机浏览器打开控制台显示的局域网地址（如 <code>http://192.168.x.x:3721</code>），输一次口令即可管理世界树！手机酒馆连 <code>http://192.168.x.x:3721/v1</code> 时，把酒馆的 API Key 栏填成你的访问口令即可。</p>
-        <p><strong>3. 纯安卓手机玩家：</strong>完整步骤见下方 <a href="#sec-6" class="text-emerald-600 dark:text-emerald-400 font-semibold underline">第 6 节「纯手机部署（安卓 Termux）」</a>。简单说，是下载预构建包、<strong>挪到 Termux 内部目录（绝对不要在 Download 目录解压）</strong>、用 <code>nohup</code> 后台启动。实测踩到的 8 个坑那一节全列出来了。</p>
-        <p><strong>4. 密钥安全与分享提醒：</strong>后端永不回传真实 API Key 明文，且已拦截一切公网恶意网页的跨域访问。<strong>但如果你要手动右键压缩项目发给朋友，务必先删除 <code>data/</code> 文件夹！</strong></p>
-      </div>
-    </section>
-
-    <!-- Section 6: Android Termux Deployment -->
-    <section class="mb-16" id="sec-6">
-      <div class="flex items-center gap-3 mb-6">
-        <span class="w-8 h-8 rounded-full bg-cyan-600 text-white font-bold flex items-center justify-center text-sm shadow">6</span>
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white section-underline">纯手机部署（安卓 Termux 实测避坑指南）</h2>
-      </div>
-
-      <div class="space-y-5">
-        <!-- 6.1 & 6.2 -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2 text-xs leading-relaxed">
-            <h3 class="font-bold text-sm text-cyan-600 dark:text-cyan-400">6.1 前置检查</h3>
-            <ul class="space-y-1.5 text-gray-600 dark:text-gray-300">
-              <li>• 手机已安装 <strong>Termux</strong>（平时跑酒馆用的即可）。</li>
-              <li>• <strong>Node.js ≥ 18</strong>，以及大约 <strong>200 MB</strong> 可用存储空间。</li>
-            </ul>
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2.5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-sm">1</span>
+            <h4 class="font-bold text-base text-gray-900 dark:text-white">启动世界树</h4>
           </div>
-
-          <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2 text-xs leading-relaxed">
-            <h3 class="font-bold text-sm text-cyan-600 dark:text-cyan-400">6.2 安装 Termux 与 Node.js（避开 2 个常见卡顿坑）</h3>
-            <pre class="bg-gray-900 text-emerald-300 rounded-lg p-3 overflow-x-auto text-xs">pkg update && pkg upgrade
-pkg install nodejs unzip -y
-node -v</pre>
-            <p class="text-gray-600 dark:text-gray-300">
-              • <strong>坑 2（<code>pkg upgrade</code> 卡住）</strong>：弹出一堆配置文件冲突提示 <code>What would you like to do about it?</code> 时，<strong>一律输入 <code>N</code> 回车</strong>（保留本地版本）。<br />
-              • <strong>坑 3（每次开 Termux 报 <code>unexpected EOF</code>）</strong>：是 <code>.bashrc</code> 引号未闭合，执行 <code>mv ~/.bashrc ~/.bashrc.bak && touch ~/.bashrc && exit</code> 后重开即可。
-            </p>
-          </div>
+          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+            <strong>Windows</strong>：直接双击 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">启动WorldTreeRP.bat</code>（没装 Node 会自动下载）。<br />
+            <strong>懒人插件法</strong>：在酒馆 <code>plugins/</code> 跑 <code>git clone https://github.com/Guanning0713/worldtree-rp</code>，并在 <code>config.yaml</code> 把 <code>enableServerPlugins: true</code> 打开，以后只开酒馆即可！
+          </p>
         </div>
 
-        <!-- 6.3 Red Warning -->
-        <div class="rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-800/60 p-5 text-xs sm:text-sm leading-relaxed">
-          <h3 class="font-bold text-red-700 dark:text-red-300 mb-2">⚠️ 6.3 最要紧的坑：绝对不要在手机 Download 目录里解压！</h3>
-          <p class="text-red-900 dark:text-red-200 mb-2">
-            <strong>为什么？</strong><code>node_modules</code> 里有几百个 TypeScript 类型文件（<code>.d.ts</code>）。安卓系统媒体扫描器看到 <code>.ts</code> 扩展名，会以为它们全是 MPEG-TS 视频，导致你相册里瞬间多出上百个 <strong>0×0 分辨率的「破损视频」</strong>！
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2.5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-sm">2</span>
+            <h4 class="font-bold text-base text-gray-900 dark:text-white">填 Key & 传世界书</h4>
+          </div>
+          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+            浏览器打开 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">http://127.0.0.1:3721</code>：<br />
+            ① 左侧填你的 <strong>Base URL</strong> 和 <strong>API Key</strong> → 点「拉取模型」选好模型 → 点 <strong>保存</strong>。<br />
+            ② 右侧点右上角 <strong>↑ 上传</strong> 你的世界书 JSON（默认自动勾选启用）。
           </p>
-          <p class="text-red-900 dark:text-red-200 mb-2"><strong>正确做法（把压缩包或文件夹挪到 Termux 内部 <code>~/</code> 目录）：</strong></p>
-          <pre class="bg-gray-900 text-amber-300 rounded-lg p-3 overflow-x-auto text-xs"># 首次需要授权访问存储：
-termux-setup-storage
+        </div>
 
-# 如果已经解压进 Download，直接 mv 挪出来（不要重新解压）：
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2.5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-purple-600 text-white font-bold flex items-center justify-center text-sm">3</span>
+            <h4 class="font-bold text-base text-gray-900 dark:text-white">酒馆连过来开聊</h4>
+          </div>
+          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+            打开酒馆 → <strong>API 连接</strong> → 选 <strong>Chat Completion → Custom</strong> → 端点填 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">http://127.0.0.1:3721/v1</code>（Key 随便填）。<br />
+            <strong class="text-red-500">重要：</strong>把酒馆里对应的原世界书取消勾选，发句话就能看到 AI 自己去查树了！
+          </p>
+        </div>
+      </div>
+
+      <!-- Optional Bridge Banner -->
+      <div class="rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/50 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div>
+          <strong class="text-emerald-800 dark:text-emerald-300">✨ 顺手装个酒馆实时状态栏（3 秒）：</strong>
+          <span class="text-gray-700 dark:text-gray-300">酒馆顶部「扩展 → 安装扩展程序」粘贴 <code>https://github.com/Guanning0713/worldtree-bridge</code>，右下角即可实时看查树状态。</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collapsible Advanced Sections -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between pt-2">
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white">📖 进阶玩法与排雷手册（用顺手了再按需点开）</h3>
+        <button
+          onclick="toggleAllDetails()"
+          class="text-xs px-3 py-1 rounded-lg bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700 transition"
+        >
+          全部展开 / 收起
+        </button>
+      </div>
+
+      <!-- Accordion 1: How it works -->
+      <details class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <summary class="px-5 py-4 flex items-center justify-between font-bold text-sm hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <span>🌳 1. 原理速览：AI 是怎么「三级翻树」的？</span>
+          <span class="chev text-gray-400">▶</span>
+        </summary>
+        <div class="px-5 pb-5 pt-1 border-t border-gray-100 dark:border-gray-700/60 text-xs sm:text-sm text-gray-600 dark:text-gray-300 space-y-3 leading-relaxed">
+          <p>比如你发了一句：<strong>「我下楼喝了瓶维斯酒，准备去中宫地下鬼市」</strong></p>
+          <ol class="list-decimal list-inside space-y-1.5">
+            <li><strong>第 1 层（短概括）</strong>：AI 查词看到「维斯酒：类似草药黄酒（顺嘴一提，不展开）」「中宫：赛博不夜城政治中枢（10 块，要去，展开！）」。</li>
+            <li><strong>第 2 层（长概括 / 块目录）</strong>：展开「中宫」看到 10 个分块的浓缩目录（地形、气候、居民与社会、神代遗迹……）。</li>
+            <li><strong>第 3 层（精准取块原文）</strong>：AI 只取 <code>中宫#居民与社会</code> 和 <code>中宫#神代遗迹</code> 这 2 块，其余无关地理水文彻底看不见，既省钱又防剧透。</li>
+          </ol>
+        </div>
+      </details>
+
+      <!-- Accordion 2: Sub-agent -->
+      <details class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <summary class="px-5 py-4 flex items-center justify-between font-bold text-sm hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <span>🤖 2. 子代理查树模式（省 75% 贵模型额度，强烈推荐）</span>
+          <span class="chev text-gray-400">▶</span>
+        </summary>
+        <div class="px-5 pb-5 pt-1 border-t border-gray-100 dark:border-gray-700/60 text-xs sm:text-sm text-gray-600 dark:text-gray-300 space-y-2.5 leading-relaxed">
+          <p>如果正文用的是按次计费或很贵的模型（Gemini Pro / Claude），点开左侧 <strong>「🤖 子代理查树模式」</strong>，单独填一个便宜模型（如 DeepSeek）：</p>
+          <ul class="list-disc list-inside space-y-1">
+            <li>便宜子代理专职跑 2~5 轮查全设定块和图片路径（不传图片字节给子代理，0 视觉费）。</li>
+            <li>主模型设为 <strong>1 次（最省）</strong> 时，永远只调 1 次直接写完整正文；设为 <strong>2 次</strong> 则允许主模型觉得缺设定时自己补查 1 次。</li>
+            <li><strong class="text-amber-500">提醒：</strong>子代理须选比主模型更便宜的模型才能省钱；若主/子填同一个模型仅起到隔离上下文作用。</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- Accordion 3: Chunking & Summaries & Backup -->
+      <details class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <summary class="px-5 py-4 flex items-center justify-between font-bold text-sm hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <span>✂️ 3. 双模式切块、一键类比备注与自动备份</span>
+          <span class="chev text-gray-400">▶</span>
+        </summary>
+        <div class="px-5 pb-5 pt-1 border-t border-gray-100 dark:border-gray-700/60 text-xs sm:text-sm text-gray-600 dark:text-gray-300 space-y-2 leading-relaxed">
+          <p>• <strong>✂️ 切块（右侧剪刀图标）</strong>：支持免费本地规则切块（支持正文手敲 <code>=== 块名 ===</code> 或 <code>---</code>）、AI 无损锚点切块、AI 中文 YAML 重排；块内可直接「从光标拆分」和「合并下块」。</p>
+          <p>• <strong>🪄 批量生成一句话类比备注（魔法棒图标）</strong>：一键给全库生成 15~32 字的现实类比短备注（4 并发 + 关思考 + 断点续跑）。</p>
+          <p>• <strong>⏪ 自动备份与导出（时钟图标）</strong>：每次切块/批量备注前自动存快照，随时一键还原；支持 <strong>⬇️导出 / ⬆️导入</strong> 跨设备搬家。</p>
+        </div>
+      </details>
+
+      <!-- Accordion 4: Pinning & Images -->
+      <details class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <summary class="px-5 py-4 flex items-center justify-between font-bold text-sm hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <span>📌 4. 原地常驻层 & 🖼️ 块级按需看图（三视图/地图）</span>
+          <span class="chev text-gray-400">▶</span>
+        </summary>
+        <div class="px-5 pb-5 pt-1 border-t border-gray-100 dark:border-gray-700/60 text-xs sm:text-sm text-gray-600 dark:text-gray-300 space-y-2 leading-relaxed">
+          <p>• <strong>📌 原地常驻</strong>：直接点条目右侧的 📌 图钉按钮即可切换常驻，建议挑 3~5 条核心世界观地基常驻，正文会更丰满。</p>
+          <p>• <strong>🖼️ 按需看图</strong>：条目和单个分块均可配图（单条最多 30 张、单张上限 5MB 自动压缩，必填备注）。视觉模型开启「模型支持识图 + 展开自动带图」即可直接看图；纯文本模型保持关闭，图片彻底隐身。</p>
+        </div>
+      </details>
+
+      <!-- Accordion 5: Multi-device & Security -->
+      <details class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <summary class="px-5 py-4 flex items-center justify-between font-bold text-sm hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <span>📱 5. PC + 手机局域网多端访问与安全口令</span>
+          <span class="chev text-gray-400">▶</span>
+        </summary>
+        <div class="px-5 pb-5 pt-1 border-t border-gray-100 dark:border-gray-700/60 text-xs sm:text-sm text-gray-600 dark:text-gray-300 space-y-2 leading-relaxed">
+          <p>• <strong>默认安全</strong>：电脑本机 <code>127.0.0.1</code> 免密；未设口令时拒绝一切非本机访问，且后端永不回传明文 API Key。</p>
+          <p>• <strong>手机连电脑</strong>：电脑控制台左侧设置「🔒 多端访问口令」并保存 → 同一 Wi-Fi 下手机浏览器打开控制台显示的 <code>http://192.168.x.x:3721</code> 输一次口令即可管理；手机酒馆连 <code>/v1</code> 时把酒馆 API Key 栏填成此口令。</p>
+        </div>
+      </details>
+
+      <!-- Accordion 6: Android Termux -->
+      <details class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden" id="sec-termux">
+        <summary class="px-5 py-4 flex items-center justify-between font-bold text-sm hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <span>📲 6. 纯安卓手机部署（Termux 实测 8 大避坑指南）</span>
+          <span class="chev text-gray-400">▶</span>
+        </summary>
+        <div class="px-5 pb-5 pt-2 border-t border-gray-100 dark:border-gray-700/60 text-xs space-y-4 leading-relaxed">
+          <div class="rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-800/60 p-3.5 text-red-900 dark:text-red-200">
+            <strong>⚠️ 最要紧的坑：绝对不要在手机 Download 目录里解压！</strong><br />
+            <code>node_modules</code> 里的 <code>.d.ts</code> 文件会被安卓相册当成 MPEG-TS 视频，导致相册出现上百个「破损视频」。务必挪到 Termux 内部目录 <code>~/worldtree</code>：
+            <pre class="mt-2 bg-gray-900 text-amber-300 rounded-lg p-2.5 overflow-x-auto">termux-setup-storage
 mv ~/storage/downloads/WorldTreeRP-phone ~/worldtree</pre>
-          <p class="text-xs text-red-800 dark:text-red-300 mt-2">挪出来后，把相册里已扫出来的破损视频手动删掉，之后不会再新增。</p>
-        </div>
-
-        <!-- 6.4 & 6.5 -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2 text-xs leading-relaxed">
-            <h3 class="font-bold text-sm text-cyan-600 dark:text-cyan-400">6.4 后台启动与防杀保活</h3>
-            <p class="text-gray-600 dark:text-gray-300">直接跑 <code>node</code> 一关 Termux 就断，必须用 <code>nohup</code> 后台运行 + 唤醒锁：</p>
-            <pre class="bg-gray-900 text-emerald-300 rounded-lg p-3 overflow-x-auto text-xs">cd ~/worldtree
-nohup node server/index.js &gt; ~/worldtree.log 2&gt;&amp;1 &amp;
-termux-wake-lock
-
-# 查日志（看到 Listening on 0.0.0.0:3721 即成功）：
-tail -f ~/worldtree.log
-
-# 需要停止服务时：
-pkill -f "node server/index.js"</pre>
-            <p class="text-amber-700 dark:text-amber-300">
-              <strong>防锁屏断连必做：</strong>手机「设置 → 应用 → Termux → 电池」选 <strong>不限制 / 允许后台活动</strong>。
-            </p>
           </div>
 
-          <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2 text-xs leading-relaxed">
-            <h3 class="font-bold text-sm text-cyan-600 dark:text-cyan-400">6.5 ~ 6.7 手机端首次配置、搬家与连酒馆</h3>
-            <ul class="space-y-2 text-gray-600 dark:text-gray-300">
-              <li>• <strong>6.5 首次配 API</strong>：手机浏览器打开 <code>http://127.0.0.1:3721</code>（全新空实例）。推荐先配 DeepSeek（<code>https://api.deepseek.com/v1</code> + Key + 拉取 <code>deepseek-flash</code> 并实测关思考）；若通过本地网页桥接（如 <code>http://127.0.0.1:18080/v1</code>）跑 Gemini，模型名请带 <strong><code>-low</code> 后缀</strong>（不带可能被思考吃满输出导致正文为空）。</li>
-              <li>• <strong>6.6 从电脑搬运世界树</strong>：电脑端 <code>世界树 → ⏪ 历史备份 → ⬇️ 导出</code> → 微信/网盘发到手机 → 手机端 <code>⏪ 历史备份 → ⬆️ 导入</code>，全部切块和备注无损迁移！</li>
-              <li>• <strong>6.7 手机酒馆连接</strong>：酒馆 Custom Endpoint 填 <code>http://127.0.0.1:3721/v1</code>，API Key 随便填（手机本机免口令）。</li>
-            </ul>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-lg bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 space-y-1.5">
+              <strong>安装 Node & 后台保活：</strong>
+              <pre class="bg-gray-900 text-emerald-300 rounded p-2.5 overflow-x-auto">pkg update && pkg upgrade   # 冲突一律输 N 回车
+pkg install nodejs unzip -y
+cd ~/worldtree
+nohup node server/index.js > ~/worldtree.log 2>&1 &
+termux-wake-lock</pre>
+              <p class="text-amber-600 dark:text-amber-400">手机「设置 → 应用 → Termux → 电池」选「不限制」防锁屏杀进程。</p>
+            </div>
+            <div class="p-3.5 rounded-lg bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 space-y-1.5">
+              <strong>数据搬家 & 手机酒馆连接：</strong>
+              <p>• 电脑端 <code>⏪ 历史备份 → ⬇️ 导出</code>，传到手机后 <code>⬆️ 导入</code> 即可搬走全部世界树。</p>
+              <p>• 手机酒馆 Custom 端点填 <code>http://127.0.0.1:3721/v1</code>（本机免口令）。</p>
+              <p>• 若走本地桥接跑 Gemini 看不到正文，模型名请带 <code>-low</code> 后缀。</p>
+            </div>
           </div>
-        </div>
 
-        <!-- 6.8 Troubleshooting Table -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
-          <div class="px-4 py-3 bg-gray-100 dark:bg-gray-700/60 font-bold text-sm text-gray-800 dark:text-gray-100">
-            6.8 手机 Termux 专属故障速查表
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-gray-50 dark:bg-gray-800/80 text-gray-600 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
-                <tr>
-                  <th class="px-4 py-2.5 font-semibold">现象</th>
-                  <th class="px-4 py-2.5 font-semibold">原因</th>
-                  <th class="px-4 py-2.5 font-semibold">处理方法</th>
-                </tr>
+          <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+            <table class="w-full text-left">
+              <thead class="bg-gray-100 dark:bg-gray-700/60">
+                <tr><th class="px-3 py-2">现象</th><th class="px-3 py-2">处理方法</th></tr>
               </thead>
-              <tbody class="divide-y divide-gray-200 dark:divide-gray-700 text-gray-600 dark:text-gray-300">
-                <tr><td class="px-4 py-2.5 font-medium text-red-500">相册出现大量「破损视频」</td><td class="px-4 py-2.5">在 Download 解压，<code>.d.ts</code> 被当成视频</td><td class="px-4 py-2.5"><code>mv</code> 挪到 <code>~/worldtree</code>，删掉相册旧记录</td></tr>
-                <tr><td class="px-4 py-2.5 font-medium">开 Termux 报 <code>unexpected EOF</code></td><td class="px-4 py-2.5"><code>.bashrc</code> 引号未闭合</td><td class="px-4 py-2.5"><code>mv ~/.bashrc ~/.bashrc.bak && touch ~/.bashrc</code></td></tr>
-                <tr><td class="px-4 py-2.5 font-medium"><code>pkg upgrade</code> 卡住不动</td><td class="px-4 py-2.5">在等配置文件冲突的答复</td><td class="px-4 py-2.5">输入 <code>N</code> 回车</td></tr>
-                <tr><td class="px-4 py-2.5 font-medium">锁屏几分钟后酒馆连不上</td><td class="px-4 py-2.5">后台进程被系统杀掉</td><td class="px-4 py-2.5">执行 <code>termux-wake-lock</code> + 系统电池设「不限制」</td></tr>
-                <tr><td class="px-4 py-2.5 font-medium"><code>node: command not found</code></td><td class="px-4 py-2.5">未安装 Node.js</td><td class="px-4 py-2.5"><code>pkg install nodejs -y</code></td></tr>
-                <tr><td class="px-4 py-2.5 font-medium"><code>Cannot find package 'express'</code></td><td class="px-4 py-2.5"><code>node_modules</code> 没一起挪过来</td><td class="px-4 py-2.5">检查 <code>ls ~/worldtree/node_modules</code> 或重新 <code>npm install</code></td></tr>
-                <tr><td class="px-4 py-2.5 font-medium">浏览器打不开 3721</td><td class="px-4 py-2.5">服务未启动或端口被占用</td><td class="px-4 py-2.5">执行 <code>tail -f ~/worldtree.log</code> 看具体报错</td></tr>
-                <tr><td class="px-4 py-2.5 font-medium">手机重启后服务没了</td><td class="px-4 py-2.5"><code>nohup</code> 不跨重启自动拉起</td><td class="px-4 py-2.5">重新执行 6.4 的启动命令（可写个快捷脚本）</td></tr>
+              <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                <tr><td class="px-3 py-2 text-red-500 font-medium">相册出现破损视频</td><td class="px-3 py-2"><code>mv</code> 挪到 <code>~/worldtree</code>，删掉相册旧记录</td></tr>
+                <tr><td class="px-3 py-2">开 Termux 报 <code>unexpected EOF</code></td><td class="px-3 py-2"><code>mv ~/.bashrc ~/.bashrc.bak && touch ~/.bashrc && exit</code></td></tr>
+                <tr><td class="px-3 py-2"><code>pkg upgrade</code> 卡住不动</td><td class="px-3 py-2">输入 <code>N</code> 回车</td></tr>
+                <tr><td class="px-3 py-2">锁屏几分钟断连</td><td class="px-3 py-2"><code>termux-wake-lock</code> + 系统电池设不限制</td></tr>
+                <tr><td class="px-3 py-2">打不开 3721 / 查报错</td><td class="px-3 py-2"><code>tail -f ~/worldtree.log</code> 看日志</td></tr>
               </tbody>
             </table>
           </div>
         </div>
-      </div>
-    </section>
+      </details>
 
-    <!-- Section 7: FAQ -->
-    <section class="mb-16" id="sec-faq">
-      <div class="flex items-center gap-3 mb-6">
-        <span class="w-8 h-8 rounded-full bg-rose-600 text-white font-bold flex items-center justify-center text-sm shadow">7</span>
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white section-underline">常见问题（FAQ 排雷速查）</h2>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
-          <div class="text-xs font-bold uppercase tracking-wider text-blue-500">检索与 AI 行为</div>
-          <div>
-            <p class="font-bold text-sm text-gray-900 dark:text-white">Q1：为什么模型一次工具都没调，直接自己瞎编？</p>
-            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1">先看右侧是不是至少勾选了 1 本世界书（全关会有红横幅警告）；其次确认上游模型支持 Function Calling；如果用了强制开头输出 <code>&lt;thinking&gt;</code> 的创作类预设，建议改用「子代理查树模式」，让子代理专心查树！</p>
-          </div>
-          <div>
-            <p class="font-bold text-sm text-gray-900 dark:text-white">Q2：为什么 Gemini 没看到我上传的图片，或者回传空正文？</p>
-            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1">① 看图：确认左侧同时勾选了 <strong>「模型支持识图」</strong> 和 <strong>「展开块/条目时自动附带关联图片」</strong> 并保存，展开带图块后监控台会显示 <code>🖼️ 已发图片 X 张</code>；② 空正文：若走网页桥接跑 Gemini，模型名务必选带 <strong><code>-low</code> 后缀</strong>，否则思考 token 吃满输出会导致正文为空。</p>
-          </div>
+      <!-- Accordion 7: FAQ -->
+      <details class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <summary class="px-5 py-4 flex items-center justify-between font-bold text-sm hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <span>❓ 7. 常见问题排雷（FAQ）</span>
+          <span class="chev text-gray-400">▶</span>
+        </summary>
+        <div class="px-5 pb-5 pt-2 border-t border-gray-100 dark:border-gray-700/60 text-xs space-y-3 text-gray-600 dark:text-gray-300 leading-relaxed">
+          <p><strong>Q1：为什么酒馆发消息报 <code>fetch failed</code> 或 <code>403</code>？</strong><br />先看控制台能否打开：打不开 = 网关没启动；打得开 = 上游 API 断了（代理掉了、IP 地区受限 403、Key 余额不足），点左侧「拉取模型」即可测连通性。</p>
+          <p><strong>Q2：为什么 AI 一次工具都没调？</strong><br />确认右侧至少勾选了 1 本世界书；确认模型支持 Function Calling；若预设强行要求开头输出 <code>&lt;thinking&gt;</code>，建议开启「子代理查树模式」。</p>
+          <p><strong>Q3：怎么防止酒馆三层世界书漏关导致双份？</strong><br />酒馆有「全局 / 角色卡绑定 / 聊天绑定」三层，发一轮后看控制台中间的 <strong>「Prompt 体检」</strong>，漏关会直接标红点名！</p>
+          <p><strong>Q4：怎么防止查树狂烧思考费？</strong><br />点开左侧「思考模式 & 识图」里的 <strong>「实测哪个参数能真正关思考」</strong>，把显示 <code>✅ 已关思考</code> 的那项点「采用」。</p>
+          <p><strong>Q5：酒馆走 HTTPS 时状态栏一直离线？</strong><br />点开状态栏「网关连接设置」手动填 <code>http://你的IP:3721</code> 或允许混合内容。</p>
         </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
-          <div class="text-xs font-bold uppercase tracking-wider text-amber-500">成本与性能</div>
-          <div>
-            <p class="font-bold text-sm text-gray-900 dark:text-white">Q3：为什么第一轮缓存命中率是 0%？</p>
-            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1"><strong>完全正常！</strong>第 1 轮是预热写入缓存，从第 2 轮起就会跳到 60%~85%。如果连续 3 轮还是 0%，检查酒馆预设里有没有带动态时间戳或随机宏破坏前缀。</p>
-          </div>
-          <div>
-            <p class="font-bold text-sm text-gray-900 dark:text-white">Q4：怎么防止 DeepSeek 查树时狂烧思考费？</p>
-            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1">点左侧 <strong>「实测哪个参数能真正关思考」</strong>，网关会自动向你的真实 API 发极短探测包，认准返回 <code>思考字数: 0</code> 的那一项点「采用」即可。</p>
-          </div>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
-          <div class="text-xs font-bold uppercase tracking-wider text-emerald-500">酒馆兼容与故障</div>
-          <div>
-            <p class="font-bold text-sm text-gray-900 dark:text-white">Q5：网关关了酒馆发不出消息怎么办？</p>
-            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1">重新双击 <code>启动WorldTreeRP.bat</code> 即可恢复；如果临时不想用世界树，在酒馆 API 连接里切回你原本的官方/反代端点就行，对酒馆数据零影响。</p>
-          </div>
-          <div>
-            <p class="font-bold text-sm text-gray-900 dark:text-white">Q6：会破坏我的 MVU 状态栏或正则美化吗？</p>
-            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1"><strong>不会！</strong>所有查树过程都在网关内存里完成，最终正文一字不改原样流式吐给酒馆；检索日志只推送到思考折叠框且带 <code>[世界树检索]</code> 前缀，绝不污染正文。</p>
-          </div>
-          <div>
-            <p class="font-bold text-sm text-gray-900 dark:text-white">Q9：报 <code>fetch failed</code>、<code>403</code> 或发消息没反应怎么排查？</p>
-            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1">先分清哪一段断了：① <strong>控制台打不开</strong> = 网关进程挂了，重新双击启动脚本；② <strong>控制台能开但消息发不出</strong> = 上游 API 断了（常见原因：代理/梯子掉了报 <code>fetch failed</code>、出口 IP 地区受限报 <code>403</code>、Key 余额不足、或 gRPC 握手超时），先在左侧点「拉取模型」测上游连通性。</p>
-          </div>
-          <div>
-            <p class="font-bold text-sm text-gray-900 dark:text-white">Q10：酒馆走 HTTPS 时，右下角状态栏一直显示离线？</p>
-            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1">浏览器会拦截 HTTPS 页面请求 HTTP 本地端口。点开状态栏下方「网关连接设置」，手动填好 <code>http://你的IP:3721</code>，或在浏览器允许该站点的不安全内容/给网关套反向代理。</p>
-          </div>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
-          <div class="text-xs font-bold uppercase tracking-wider text-purple-500">数据与换肤</div>
-          <div>
-            <p class="font-bold text-sm text-gray-900 dark:text-white">Q7：重新同步世界书会把我生成好的备注覆盖掉吗？</p>
-            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1"><strong>不会！</strong>重新同步前会自动备份，并且同名条目只要原文没改，会自动无损保留你已生成的类比备注、分块、配图和常驻标记。</p>
-          </div>
-          <div>
-            <p class="font-bold text-sm text-gray-900 dark:text-white">Q8：怎么切换控制台皮肤？</p>
-            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1">控制台左上角「保存」按钮旁边自带 4 套一键换肤（翡翠暗色 / 羊皮金墨 / 冰蓝星轨 / 晨雾宣纸浅色），自动记忆你的选择。</p>
-          </div>
-        </div>
-      </div>
+      </details>
     </section>
 
   </main>
 
-  <!-- Footer -->
-  <footer class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 py-6">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
-      <span>🌳 WorldTree RP · 酒馆 + 世界树 Agent 知识网关</span>
-      <span>使用教程 v1.0 · MIT License 开源（可自由使用与修改）</span>
+  <footer class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 py-5 mt-8">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+      <span>🌳 WorldTree RP v1.1 · © 2026 Guanning0713</span>
+      <span>MIT License · GitHub Pages 在线手册</span>
     </div>
   </footer>
 
-  <!-- Version Changelog Modal -->
-  <div id="about-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModal()">
-    <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-gray-200 dark:border-gray-700" onclick="event.stopPropagation()">
-      <div class="bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-4 flex items-center justify-between text-white">
-        <h3 class="font-bold text-base">🌳 WorldTree RP v1.0 版本说明</h3>
-        <button onclick="closeModal()" class="text-white/80 hover:text-white text-xl leading-none">&times;</button>
+  <!-- Changelog Modal -->
+  <div id="about-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
+    <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-gray-200 dark:border-gray-700" onclick="event.stopPropagation()">
+      <div class="bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-3.5 flex items-center justify-between text-white">
+        <h3 class="font-bold text-sm">🌳 WorldTree RP v1.1 说明</h3>
+        <button onclick="document.getElementById('about-modal').classList.add('hidden')" class="text-white/80 hover:text-white text-xl leading-none">&times;</button>
       </div>
-      <div class="p-5 max-h-[65vh] overflow-y-auto space-y-4 text-xs sm:text-sm">
-        <div class="border-l-2 border-emerald-500 pl-3.5 space-y-1">
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-gray-900 dark:text-white">v1.0 正式可用版</span>
-            <span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">NEW</span>
-          </div>
-          <ul class="list-disc list-inside text-gray-600 dark:text-gray-300 space-y-1">
-            <li>支持三级世界树按块检索（短概括 → 长概括分块目录 → 精准取块原文）</li>
-            <li>新增「🤖 子代理查树模式」，便宜模型查全设定 + 主模型 1~2 次写正文</li>
-            <li>新增块级与条目级按需看图（5MB 限额 / 1280px 压缩 / 视觉自动带图）</li>
-            <li>底层升级为按枝干分文件原子存储，彻底告别大文件全量写卡顿</li>
-            <li>内置 4 套高级换肤主题 + 酒馆实时状态栏桥梁插件 + 多端安全口令防线</li>
-          </ul>
-        </div>
-      </div>
-      <div class="px-5 py-3 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700 flex justify-end">
-        <button onclick="closeModal()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium">
-          知道了
-        </button>
+      <div class="p-5 text-xs text-gray-600 dark:text-gray-300 space-y-2 leading-relaxed">
+        <p><strong>v1.1 新增：</strong>支持酒馆 Server Plugin 随酒馆自动启停（免 <code>npm install</code>）、可选子代理查树省 75% 额度、块级按需看图、4 套换肤与极简新手手册。</p>
       </div>
     </div>
   </div>
 
   <script>
     function toggleDarkMode() {
-      const html = document.documentElement;
-      const isDark = html.classList.toggle('dark');
+      const isDark = document.documentElement.classList.toggle('dark');
       document.getElementById('theme-icon').textContent = isDark ? '☀️ 浅色' : '🌙 深色';
     }
-    function openModal() {
-      document.getElementById('about-modal').classList.remove('hidden');
-    }
-    function closeModal() {
-      document.getElementById('about-modal').classList.add('hidden');
+    let allOpen = false;
+    function toggleAllDetails() {
+      allOpen = !allOpen;
+      document.querySelectorAll('details').forEach(d => d.open = allOpen);
     }
   </script>
 </body>
