@@ -100,20 +100,20 @@
             <h4 class="font-bold text-base text-gray-900 dark:text-white">启动世界树</h4>
           </div>
           <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            <strong>Windows</strong>：直接双击 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">启动WorldTreeRP.bat</code>（没装 Node 会自动下载）。<br />
-            <strong>懒人插件法</strong>：在酒馆 <code>plugins/</code> 跑 <code>git clone https://github.com/Guanning0713/worldtree-rp</code>，并在 <code>config.yaml</code> 把 <code>enableServerPlugins: true</code> 打开，以后只开酒馆即可！
+            直接双击根目录的 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">启动WorldTreeRP.bat</code>（没装 Node 会自动下载便携版），会自动弹出控制台网页 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">http://127.0.0.1:3721</code>。<br />
+            <span class="text-gray-400">（想随酒馆自动启停免开黑框，或 Mac/Linux/手机用户，点下方进阶折叠看。）</span>
           </p>
         </div>
 
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2.5">
           <div class="flex items-center gap-2.5">
             <span class="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-sm">2</span>
-            <h4 class="font-bold text-base text-gray-900 dark:text-white">填 Key & 传世界书</h4>
+            <h4 class="font-bold text-base text-gray-900 dark:text-white">填 Key & 同步世界书</h4>
           </div>
           <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            浏览器打开 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">http://127.0.0.1:3721</code>：<br />
-            ① 左侧填你的 <strong>Base URL</strong> 和 <strong>API Key</strong> → 点「拉取模型」选好模型 → 点 <strong>保存</strong>。<br />
-            ② 右侧点右上角 <strong>↑ 上传</strong> 你的世界书 JSON（默认自动勾选启用）。
+            在控制台左侧：<br />
+            ① 填你的 <strong>Base URL</strong> 和 <strong>API Key</strong> → 点「拉取模型」选好模型 → 点 <strong>保存</strong>。<br />
+            ② 点开「📥 从本机酒馆目录批量同步」填入酒馆的 <code>data/default-user</code> 路径 → 点 <strong>同步世界书</strong>（也可点右侧 <strong>↑ 上传</strong> 单个 JSON）。
           </p>
         </div>
 
@@ -123,10 +123,14 @@
             <h4 class="font-bold text-base text-gray-900 dark:text-white">酒馆连过来开聊</h4>
           </div>
           <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            打开酒馆 → <strong>API 连接</strong> → 选 <strong>Chat Completion → Custom</strong> → 端点填 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">http://127.0.0.1:3721/v1</code>（Key 随便填）。<br />
-            <strong class="text-red-500">重要：</strong>把酒馆里对应的原世界书取消勾选，发句话就能看到 AI 自己去查树了！
+            打开酒馆 → <strong>API 连接</strong> → 选 <strong>Chat Completion → Custom</strong> → 端点填 <code class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700">http://127.0.0.1:3721/v1</code>（Key 随便填）→ 点连接选模型，即可直接发消息开聊！
           </p>
         </div>
+      </div>
+
+      <!-- High-visibility Red Warning for 3-Layer World Info -->
+      <div class="rounded-xl bg-red-50 dark:bg-red-900/25 border border-red-300 dark:border-red-700/70 p-4 text-xs sm:text-sm text-red-900 dark:text-red-200 leading-relaxed">
+        <strong>⚠️ 发消息前必须做：</strong>把酒馆里 <strong>「全局 / 角色卡绑定 / 聊天绑定」三层世界书</strong> 全部取消勾选，否则会双份注入！不确定的话发一轮看控制台中间的 <strong>「Prompt 体检」</strong>（绿勾 = 干净，红字 = 漏关了哪几条）。
       </div>
 
       <!-- Optional Bridge Banner -->
@@ -149,6 +153,20 @@
           全部展开 / 收起
         </button>
       </div>
+
+      <!-- Accordion 0: Server Plugin Lazy Mode -->
+      <details class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <summary class="px-5 py-4 flex items-center justify-between font-bold text-sm hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <span>⚡ 0. 懒人服务端插件模式（免开第二个黑框，随酒馆自动启停）</span>
+          <span class="chev text-gray-400">▶</span>
+        </summary>
+        <div class="px-5 pb-5 pt-1 border-t border-gray-100 dark:border-gray-700/60 text-xs sm:text-sm text-gray-600 dark:text-gray-300 space-y-2 leading-relaxed">
+          <p>不想每次手动双击 <code>启动WorldTreeRP.bat</code>？在酒馆的 <code>plugins/</code> 目录下跑一行命令（免 <code>npm install</code>）：</p>
+          <pre class="bg-gray-900 text-emerald-300 rounded-lg p-3 overflow-x-auto text-xs">cd 酒馆目录/plugins
+git clone https://github.com/Guanning0713/worldtree-rp</pre>
+          <p>然后打开酒馆根目录 <code>config.yaml</code>，把 <code>enableServerPlugins: true</code> 打开并重启酒馆，以后永远只需开酒馆这一个程序！</p>
+        </div>
+      </details>
 
       <!-- Accordion 1: How it works -->
       <details class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
