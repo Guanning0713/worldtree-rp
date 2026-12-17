@@ -488,6 +488,7 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
   const roundUsages = [];
   let subAgentRounds = 0;
   let finalContent = '';
+  let finalFinishReason = 'stop';
   let heartbeatTimer = null;
   let emittedTraceSeparator = false;
 
@@ -778,6 +779,7 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
         const cached =
           roundResult.usage.prompt_cache_hit_tokens ??
           roundResult.usage.prompt_tokens_details?.cached_tokens ??
+          roundResult.usage.cache_read_input_tokens ??
           0;
         roundUsages.push({
           round,
@@ -853,6 +855,7 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
 
       // Done!
       finalContent = roundResult.content;
+      finalFinishReason = roundResult.finishReason || 'stop';
       break;
     }
 
@@ -881,7 +884,7 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
 
     if (isStream) {
       if (heartbeatTimer) clearInterval(heartbeatTimer);
-      res.write(makeSseChunk(reqId, modelToUse, {}, 'stop'));
+      res.write(makeSseChunk(reqId, modelToUse, {}, finalFinishReason));
       res.write('data: [DONE]\n\n');
       res.end();
     } else {
@@ -894,7 +897,7 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
           {
             index: 0,
             message: { role: 'assistant', content: finalContent },
-            finish_reason: 'stop',
+            finish_reason: finalFinishReason,
           },
         ],
         usage: {

@@ -202,7 +202,9 @@ async function splitOneEntryWithAi({ config, model, branchName, node, aiMode }) 
   const endpoint = `${config.apiBaseUrl.replace(/\/+$/, '')}/chat/completions`;
   const isYamlMode = aiMode === 'yaml_organize';
   const systemPrompt = isYamlMode ? AI_YAML_ORGANIZE_PROMPT : AI_ANCHOR_SPLIT_PROMPT;
-  const maxTokens = isYamlMode ? 4096 : 1200;
+  const maxTokens = isYamlMode
+    ? Math.min(16384, Math.max(8192, Math.ceil(String(node.content || '').length * 1.6)))
+    : 1200;
 
   const userText = `所属世界书：${branchName}\n条目名称：${node.name}\n\n设定原文：\n${node.content}`;
 

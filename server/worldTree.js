@@ -116,14 +116,15 @@ function extractMsgText(content) {
 
 /**
  * Gateway-side Green Light scanner (inspired by SillyTavern's keyword trigger).
- * Scans the last `scanDepth` user/assistant messages for enabled green-light entries
- * and returns candidate hits for the Sub-Agent / AI to judge whether to activate & which blocks to open.
+ * Scans recent `user` messages (avoiding assistant self-reinforcement loops),
+ * filters out 1-char keywords (preventing noisy false positives), and caps at 12 hits
+ * for the Sub-Agent / AI to judge whether to activate & which blocks to open.
  */
-export function scanGreenLightEntries(messages, tree, scanDepth = 4) {
+export function scanGreenLightEntries(messages, tree, scanDepth = 2) {
   const list = Array.isArray(messages) ? messages : [];
-  const depth = Math.max(1, Math.min(20, Number(scanDepth) || 4));
+  const depth = Math.max(1, Math.min(10, Number(scanDepth) || 2));
   const recentText = list
-    .filter((m) => m?.role === 'user' || m?.role === 'assistant')
+    .filter((m) => m?.role === 'user')
     .slice(-depth)
     .map((m) => extractMsgText(m.content))
     .join('\n')
@@ -131,13 +132,15 @@ export function scanGreenLightEntries(messages, tree, scanDepth = 4) {
 
   if (!recentText.trim()) return [];
 
+  const MAX_GREEN_HITS = 12;
   const hits = [];
   for (const branch of getActiveBranches(tree)) {
     for (const node of branch.nodes || []) {
+      if (hits.length >= MAX_GREEN_HITS) break;
       if (!node.greenLight || node.pinned) continue;
       const keywords = [node.name, ...(Array.isArray(node.aliases) ? node.aliases : [])]
         .map((k) => String(k || '').trim())
-        .filter((k) => k.length > 0);
+        .filter((k) => k.length >= 2);
 
       let matchedKeyword = '';
       for (const kw of keywords) {
@@ -159,6 +162,7 @@ export function scanGreenLightEntries(messages, tree, scanDepth = 4) {
         });
       }
     }
+    if (hits.length >= MAX_GREEN_HITS) break;
   }
   return hits;
 }

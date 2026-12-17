@@ -170,9 +170,10 @@ export function parseWorldInfoToBranch(raw, filename = 'world.json') {
  * generated summaries, blocks, images, or pinned flags for unchanged entries.
  */
 export function mergeImportedBranch(existingBranch, incomingBranch) {
+  const oldById = new Map((existingBranch.nodes || []).filter((n) => n.id).map((n) => [n.id, n]));
   const oldByName = new Map((existingBranch.nodes || []).map((n) => [n.name, n]));
   const mergedNodes = (incomingBranch.nodes || []).map((n) => {
-    const prev = oldByName.get(n.name);
+    const prev = (n.id && oldById.get(n.id)) || oldByName.get(n.name);
     if (!prev) return n;
     const contentUnchanged = String(prev.originalContent || prev.content) === String(n.content);
     return {
