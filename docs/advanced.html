@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WorldTree RP 使用教程 v1.0 · 酒馆 + 世界树 Agent 保姆级喂饭手册</title>
+  <title>WorldTree RP 完整进阶手册 v1.2 · 酒馆 + 世界树 Agent 全功能参考</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = { darkMode: 'class' };
@@ -45,12 +45,18 @@
           🌳
         </div>
         <div>
-          <h1 class="text-base sm:text-lg font-bold text-gray-900 dark:text-white leading-tight">WorldTree RP v1.0</h1>
-          <p class="text-xs text-gray-500 dark:text-gray-400">酒馆 + 世界树 Agent 保姆级喂饭手册</p>
+          <h1 class="text-base sm:text-lg font-bold text-gray-900 dark:text-white leading-tight">WorldTree RP v1.2</h1>
+          <p class="text-xs text-gray-500 dark:text-gray-400">完整功能说明与老手进阶参考手册</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2.5">
+        <a
+          href="./index.html"
+          class="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-xs sm:text-sm font-medium transition"
+        >
+          ← 返回小白指南
+        </a>
         <button
           id="theme-toggle"
           onclick="toggleDarkMode()"
@@ -63,7 +69,7 @@
           onclick="openModal()"
           class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium shadow-sm transition"
         >
-          v1.0 说明
+          v1.2 说明
         </button>
       </div>
     </div>
@@ -75,9 +81,9 @@
     <!-- Hero Banner -->
     <section class="mb-12 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-6 sm:p-10 text-white shadow-xl">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-xs font-semibold mb-4">
-        <span>✨ 正式可用版 v1.0</span>
+        <span>✨ 最新版 v1.2</span>
         <span>·</span>
-        <span>兼容 SillyTavern 1.18+ / MVU / 正则 / EJS</span>
+        <span>AI 自主 Agent 工具调用 + 蓝/绿灯 + 5 套主题</span>
       </div>
       <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight mb-3">
         告别百万字世界书全量轰炸，让 AI 自己「按需翻树」
@@ -97,7 +103,7 @@
     <!-- Highlights Grid -->
     <section class="mb-14 rounded-2xl bg-gradient-to-br from-teal-50 to-cyan-50 dark:from-teal-900/20 dark:to-cyan-900/20 border border-teal-200 dark:border-teal-800/50 p-6">
       <div class="flex items-center justify-between flex-wrap gap-2 mb-5">
-        <h3 class="text-lg font-bold text-teal-900 dark:text-teal-200">🚀 v1.0 核心亮点 · 一眼看懂它能干嘛</h3>
+        <h3 class="text-lg font-bold text-teal-900 dark:text-teal-200">🚀 v1.2 核心亮点 · 完整功能总览</h3>
         <span class="text-xs px-2.5 py-1 rounded-full bg-teal-600 text-white font-semibold">要求上游模型支持 Function Calling</span>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -350,6 +356,7 @@
           <h4 class="font-bold text-sm text-emerald-600 dark:text-emerald-400 mb-2">✍️ 顶级主模型（Gemini / Claude）干什么？</h4>
           <ul class="space-y-1.5 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
             <li>• 网关把子代理找到的原始设定块（用 <code>&lt;worldtree_retrieved_lore&gt;</code> 强分隔）与图片直接拼进最后一条 user 消息，<strong>不破坏主模型前缀缓存</strong>。</li>
+            <li>• <strong>v1.2 局部全景交付</strong>：交付给主模型时，除了<strong>已选块全文 + 🔒 随行必带块全文</strong>，还会自动附带<strong>同条目其余未展开块的短概括目录</strong>（附防剧透提示），彻底防止主模型盲人摸象写吃书，配合 2 轮模式还能精准补查！</li>
             <li>• <strong>轮数设为 1 次（默认最省）</strong>：主模型只调用 1 次直接写完整正文。</li>
             <li>• <strong>轮数设为 2 次（查漏补缺）</strong>：主模型觉得够了直接 1 次写完，觉得漏了重要设定还能自己补查 1 次！</li>
           </ul>
@@ -396,27 +403,44 @@
       </div>
     </section>
 
-    <!-- Section 4: Pinning & Images -->
+    <!-- Section 4: Blue/Green Lights, Block Pinning, Images & Themes -->
     <section class="mb-16" id="sec-4">
       <div class="flex items-center gap-3 mb-6">
         <span class="w-8 h-8 rounded-full bg-amber-500 text-white font-bold flex items-center justify-center text-sm shadow">4</span>
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white section-underline">📌 原地常驻层 & 🖼️ 按需看图系统</h2>
+        <h2 class="text-2xl font-bold text-gray-900 dark:text-white section-underline">🔵 蓝灯 · 🟢 绿灯 · 🔒 随行必带 · 🖼️ 看图与 🎨 主题</h2>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <h4 class="font-bold text-sm mb-2">📌 建议挑 3~5 条地基设定点亮常驻</h4>
+        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2">
+          <h4 class="font-bold text-sm">🔵 蓝灯常驻（条目级 + 块级）& 🔒 随行固定块</h4>
           <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            在右侧世界树列表里，<strong>不用点进条目</strong>，直接点击每条右边的 <strong>📌 图钉按钮</strong> 即可原地切换常驻（亮黄 = 常驻，灰 = 按需）。顶部实时显示 <code>📌 常驻：X 条 (Y 字)</code>。把最核心的世界观总纲和主角基础设成常驻，AI 写正文底气更足、文风更稳！
+            • <strong>🔵 蓝灯（系统直接注入，不问子代理）</strong>：列表右侧点 <code>🔵</code> 可原地切换整条常驻；点进条目后，还能在单个分块里勾选 <strong>「🔵 蓝灯常驻块」</strong>，只让大设定里的核心几百字每轮常驻。<br />
+            • <strong>🔒 随行固定块（触发该条目时必带）</strong>：在分块内勾选 <strong>「🔒 随行固定块」</strong>，平时不占额度；一旦该条目被绿灯触发或被 AI 读取，系统自动把标了 🔒 的块一并注入（如人物基础外貌/性格），绝不漏掉 OOC。
           </p>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm">
-          <h4 class="font-bold text-sm mb-2">🖼️ 给「条目」或「单个分块」配图（三视图/地图/服装）</h4>
+        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2">
+          <h4 class="font-bold text-sm">🟢 绿灯能力（网关扫词 → 子代理把关开关与挑块）</h4>
+          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+            • 列表右侧点 <code>🟢</code> 可原地切换绿灯；从酒馆导入世界书时会自动继承原有的绿灯状态与关键词。<br />
+            • 每轮发消息时，网关先在本地极速扫描最近 4 轮对话（0 成本）；命中后把候选清单交给子代理（或主模型），由 AI <strong>先判断这次要不要开启（排除误触发）</strong>，再进一步挑出需要展开的具体分块。
+          </p>
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2">
+          <h4 class="font-bold text-sm">🖼️ 给「条目」或「单个分块」配图（三视图/地图/服装）</h4>
           <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
             • 单条目最多 <strong>30 张</strong>，单张上限 <strong>5MB</strong>（浏览器自动压缩长边至 1280px），上传时<strong>必填名称与备注</strong>。<br />
             • <strong>视觉模型</strong>（开启「模型支持识图」+「展开自动带图」）：展开带图块时自动附上参考图，也可点名 <code>@img:图片名</code> 查看。<br />
             • <strong>纯文本模型</strong>（如 DeepSeek）：保持关闭识图，图片彻底隐身，不浪费任何轮次。
+          </p>
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2">
+          <h4 class="font-bold text-sm">🎨 5 套主题（含 4 套动态特效）+ 独立「密度 / 速度」调节器</h4>
+          <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+            • 点击左上角 <strong>「🎨 主题」</strong> 弹出浮层，支持切换：<strong>翡翠暗色（零动效）</strong>、<strong>🌿 春日竹溪（明亮浅绿）</strong>、<strong>❄️ 霜雪极夜（冰晶卡片+真实落雪堆积与抖雪）</strong>、<strong>🌧️ 磨砂雨夜（满帧疾雨溅水花）</strong>、<strong>🏗️ 极简工业风（水泥灰+原木黑铁）</strong>。<br />
+            • 动态主题支持分别实时调节<strong>密度</strong>与<strong>速度</strong>，全程满帧零卡顿，并配有全站丝滑折叠展开动效。
           </p>
         </div>
       </div>

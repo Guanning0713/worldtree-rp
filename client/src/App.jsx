@@ -1,7 +1,37 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, Download, FlaskConical, RefreshCw, Save, Sparkles } from 'lucide-react';
+import { ChevronRight, Copy, Download, FlaskConical, RefreshCw, Save, Sparkles } from 'lucide-react';
 import WorldTreePanel from './WorldTreePanel.jsx';
 import MonitorPanel from './components/MonitorPanel.jsx';
+import SnowfallOverlay from './components/SnowfallOverlay.jsx';
+import ForgeOverlay from './components/ForgeOverlay.jsx';
+import RainOverlay from './components/RainOverlay.jsx';
+import SpringOverlay from './components/SpringOverlay.jsx';
+import ThemePopover from './components/ThemePopover.jsx';
+
+function SmoothAccordion({ title, badge, children, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className={`config-accordion ${open ? 'is-open' : ''}`}>
+      <button
+        type="button"
+        className="config-accordion-head"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="row-xs">
+          <ChevronRight size={13} className="accordion-chevron" />
+          <span>{title}</span>
+        </span>
+        {badge}
+      </button>
+      <div className="smooth-collapse">
+        <div className="smooth-collapse-inner">
+          <div className="config-accordion-body stack-sm">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   const [config, setConfig] = useState(null);
@@ -23,7 +53,20 @@ export default function App() {
   const [newSubApiKey, setNewSubApiKey] = useState('');
   const [newAccessToken, setNewAccessToken] = useState('');
   const [toast, setToast] = useState('');
-  const [theme, setTheme] = useState(() => localStorage.getItem('worldtree_ui_theme') || 'linear');
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem('worldtree_ui_theme') || 'linear';
+    return ['linear', 'spring', 'frost', 'forge', 'rain'].includes(saved) ? saved : 'linear';
+  });
+  const effectRef = useRef({
+    density: (() => {
+      const s = Number(localStorage.getItem('worldtree_effect_density'));
+      return Number.isFinite(s) && s >= 0.2 && s <= 2.2 ? s : 1.0;
+    })(),
+    speed: (() => {
+      const s = Number(localStorage.getItem('worldtree_effect_speed'));
+      return Number.isFinite(s) && s >= 0.3 && s <= 2.2 ? s : 1.0;
+    })(),
+  });
   const saveTreeTimerRef = useRef(null);
 
   useEffect(() => {
@@ -236,6 +279,10 @@ export default function App() {
 
   return (
     <>
+      {theme === 'spring' && <SpringOverlay effectRef={effectRef} />}
+      {theme === 'frost' && <SnowfallOverlay effectRef={effectRef} />}
+      {theme === 'forge' && <ForgeOverlay effectRef={effectRef} />}
+      {theme === 'rain' && <RainOverlay effectRef={effectRef} />}
       <div className="mobile-tabs">
         <button className={mobileTab === 'config' ? 'active' : ''} onClick={() => setMobileTab('config')}>
           ⚙️ 网关设置
@@ -258,17 +305,13 @@ export default function App() {
               <span>WorldTree 网关</span>
             </div>
             <div className="row-xs">
-              <select
-                className="theme-select"
-                title="切换界面主题"
-                value={theme}
-                onChange={(e) => setTheme(e.target.value)}
-              >
-                <option value="linear">🎨 翡翠暗色</option>
-                <option value="codex">📜 羊皮金墨</option>
-                <option value="aether">❄️ 冰蓝星轨</option>
-                <option value="alabaster">☀️ 晨雾宣纸</option>
-              </select>
+              <ThemePopover
+                theme={theme}
+                onChangeTheme={setTheme}
+                effectRef={effectRef}
+                initialDensity={effectRef.current.density}
+                initialSpeed={effectRef.current.speed}
+              />
               <button className="primary sm" onClick={() => saveConfigNow(config)}>
                 <Save size={13} /> 保存
               </button>
@@ -368,14 +411,14 @@ export default function App() {
               </div>
             </div>
 
-            <details className="config-accordion">
-              <summary>
-                <span>🤖 子代理查树（省主模型额度）</span>
+            <SmoothAccordion
+              title="🤖 子代理查树（省主模型额度）"
+              badge={
                 <span className={`badge ${config.subAgentEnabled ? 'blue' : ''}`}>
                   {config.subAgentEnabled ? '已启用' : '未启用'}
                 </span>
-              </summary>
-              <div className="config-accordion-body stack-sm">
+              }
+            >
                 <label className="check-row section-toggle">
                   <input
                     type="checkbox"
@@ -450,17 +493,16 @@ export default function App() {
                     </div>
                   </div>
                 )}
-              </div>
-            </details>
+            </SmoothAccordion>
 
-            <details className="config-accordion">
-              <summary>
-                <span>🧠 思考控制 · 识图 · 隐私日志</span>
+            <SmoothAccordion
+              title="🧠 思考控制 · 识图 · 隐私日志"
+              badge={
                 <span className="badge blue">
                   {config.supportsVision ? '视觉' : '纯文本'}
                 </span>
-              </summary>
-              <div className="config-accordion-body stack-sm">
+              }
+            >
                 <div className="grid-2">
                   <div className="field">
                     <label>查树轮思考</label>
@@ -558,15 +600,12 @@ export default function App() {
                     <span>展开块/条目时自动附带关联图片（推荐）</span>
                   </label>
                 )}
-              </div>
-            </details>
+            </SmoothAccordion>
 
-            <details className="config-accordion">
-              <summary>
-                <span>📥 从本机酒馆目录批量同步</span>
-                <span className="muted-xs">展开</span>
-              </summary>
-              <div className="config-accordion-body stack-sm">
+            <SmoothAccordion
+              title="📥 从本机酒馆目录批量同步"
+              badge={<span className="muted-xs">同步</span>}
+            >
                 <div className="field">
                   <label>本机酒馆 data/default-user 目录</label>
                   <input
@@ -578,11 +617,10 @@ export default function App() {
                 <button className="full-btn" onClick={handleImportST} disabled={importing}>
                   <Download size={13} /> {importing ? '同步中…' : '从酒馆目录同步世界书（保留备注）'}
                 </button>
-              </div>
-            </details>
+            </SmoothAccordion>
 
             <div className="muted-xs" style={{ textAlign: 'center', padding: '4px 0 8px', opacity: 0.8 }}>
-              WorldTree RP v1.1 · © 2026 Guanning0713 · MIT License
+              WorldTree RP v1.2 · © 2026 Guanning0713 · MIT License
             </div>
           </div>
         </aside>

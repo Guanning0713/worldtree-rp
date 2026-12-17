@@ -25,7 +25,10 @@ export function getTreeStats(tree) {
   let totalBlocks = 0;
   let activeBlocks = 0;
   let pinnedNodes = 0;
+  let pinnedBlocks = 0;
   let pinnedChars = 0;
+  let greenLightNodes = 0;
+  let alwaysIncludeBlocks = 0;
   let totalChars = 0;
   let activeChars = 0;
 
@@ -33,7 +36,8 @@ export function getTreeStats(tree) {
     const isEnabled = branch.enabled !== false;
     for (const node of branch.nodes || []) {
       const len = String(node.content || '').length;
-      const bCount = Array.isArray(node.blocks) ? node.blocks.length : 0;
+      const blocks = Array.isArray(node.blocks) ? node.blocks : [];
+      const bCount = blocks.length;
       totalNodes += 1;
       totalBlocks += bCount;
       totalChars += len;
@@ -41,9 +45,22 @@ export function getTreeStats(tree) {
         activeNodes += 1;
         activeBlocks += bCount;
         activeChars += len;
+        if (node.greenLight && !node.pinned) {
+          greenLightNodes += 1;
+        }
         if (node.pinned) {
           pinnedNodes += 1;
           pinnedChars += len;
+        } else {
+          for (const blk of blocks) {
+            if (blk.pinned) {
+              pinnedBlocks += 1;
+              pinnedChars += String(blk.content || '').length;
+            }
+          }
+        }
+        for (const blk of blocks) {
+          if (blk.alwaysInclude) alwaysIncludeBlocks += 1;
         }
       }
     }
@@ -57,7 +74,10 @@ export function getTreeStats(tree) {
     totalBlocks,
     activeBlocks,
     pinnedNodes,
+    pinnedBlocks,
     pinnedChars,
+    greenLightNodes,
+    alwaysIncludeBlocks,
     totalChars,
     activeChars,
   };
@@ -68,11 +88,180 @@ export function getPinnedEntriesText(tree) {
   for (const branch of getActiveBranches(tree)) {
     for (const node of branch.nodes || []) {
       if (node.pinned && node.content) {
-        blocks.push(`【常驻设定：${branch.name} / ${node.name}】\n${node.content}`);
+        blocks.push(`【蓝灯常驻：${branch.name} / ${node.name}】\n${node.content}`);
+        continue;
+      }
+      if (Array.isArray(node.blocks)) {
+        for (const blk of node.blocks) {
+          if (blk.pinned && blk.content) {
+            blocks.push(`【蓝灯常驻块：${branch.name} / ${node.name}#${blk.title}】\n${blk.content}`);
+          }
+        }
       }
     }
   }
   return blocks.join('\n\n');
+}
+
+function extractMsgText(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .filter((p) => p && p.type === 'text' && typeof p.text === 'string')
+      .map((p) => p.text)
+      .join('\n');
+  }
+  return '';
+}
+
+/**
+ * Gateway-side Green Light scanner (inspired by SillyTavern's keyword trigger).
+ * Scans the last `scanDepth` user/assistant messages for enabled green-light entries
+ * and returns candidate hits for the Sub-Agent / AI to judge whether to activate & which blocks to open.
+ */
+export function scanGreenLightEntries(messages, tree, scanDepth = 4) {
+  const list = Array.isArray(messages) ? messages : [];
+  const depth = Math.max(1, Math.min(20, Number(scanDepth) || 4));
+  const recentText = list
+    .filter((m) => m?.role === 'user' || m?.role === 'assistant')
+    .slice(-depth)
+    .map((m) => extractMsgText(m.content))
+    .join('\n')
+    .toLowerCase();
+
+  if (!recentText.trim()) return [];
+
+  const hits = [];
+  for (const branch of getActiveBranches(tree)) {
+    for (const node of branch.nodes || []) {
+      if (!node.greenLight || node.pinned) continue;
+      const keywords = [node.name, ...(Array.isArray(node.aliases) ? node.aliases : [])]
+        .map((k) => String(k || '').trim())
+        .filter((k) => k.length > 0);
+
+      let matchedKeyword = '';
+      for (const kw of keywords) {
+        if (recentText.includes(kw.toLowerCase())) {
+          matchedKeyword = kw;
+          break;
+        }
+      }
+      if (matchedKeyword) {
+        const bCount = Array.isArray(node.blocks) ? node.blocks.length : 0;
+        hits.push({
+          path: `${branch.name}/${node.name}`,
+          branchName: branch.name,
+          nodeName: node.name,
+          matchedKeyword,
+          shortSummary: node.summary || '（暂无短概括）',
+          hasBlocks: bCount >= 2,
+          blockCount: bCount,
+        });
+      }
+    }
+  }
+  return hits;
+}
+
+/**
+ * Format retrieved lore blocks for delivery to the Main Model:
+ * - Groups blocks by entry.
+ * - Automatically injects any 🔒 `alwaysInclude` blocks of touched entries (system-enforced, no AI prompt needed).
+ * - Optionally appends a compact overview of unread sibling blocks in the same entry so the main model
+ *   never hallucinates conflicting lore and can precisely gap-fill in 2-round mode.
+ */
+export function formatDeliveredLoreForMain(
+  tree,
+  retrievedItems,
+  { includeSiblingSummaries = true, turnState = null } = {}
+) {
+  if (!Array.isArray(retrievedItems) || retrievedItems.length === 0) return [];
+
+  const branches = getActiveBranches(tree);
+  const grouped = new Map(); // entryPath -> { branch, node, selectedBlockTitles: Set, fullEntryContent: string|null }
+
+  for (const item of retrievedItems) {
+    if (!item || !item.path) continue;
+    const hashIdx = item.path.indexOf('#');
+    const entryPath = hashIdx > 0 ? item.path.slice(0, hashIdx) : item.path;
+    const blockTitle = hashIdx > 0 ? item.path.slice(hashIdx + 1) : '';
+
+    if (!grouped.has(entryPath)) {
+      const hit = findNodeByPathOrName(branches, entryPath);
+      grouped.set(entryPath, {
+        entryPath,
+        hit,
+        selectedBlockTitles: new Set(),
+        fallbackBlocks: [],
+        fullEntryContent: null,
+      });
+    }
+    const g = grouped.get(entryPath);
+    if (item.level === 'full_entry_content') {
+      g.fullEntryContent = item.content;
+    } else if (blockTitle) {
+      g.selectedBlockTitles.add(blockTitle);
+      g.fallbackBlocks.push({ title: blockTitle, content: item.content });
+    }
+  }
+
+  const formattedSnippets = [];
+
+  for (const g of grouped.values()) {
+    const node = g.hit?.node;
+    const blocks = Array.isArray(node?.blocks) ? node.blocks : [];
+
+    // Full unsplit entry or fallback when node not found
+    if (!node || blocks.length < 2 || g.fullEntryContent) {
+      if (g.fullEntryContent) {
+        formattedSnippets.push(`【${g.entryPath}】\n${g.fullEntryContent}`);
+      } else {
+        for (const fb of g.fallbackBlocks) {
+          formattedSnippets.push(`【${g.entryPath}#${fb.title}】\n${fb.content}`);
+        }
+      }
+      continue;
+    }
+
+    // Multi-block entry: auto-include 🔒 alwaysInclude blocks + selected blocks
+    const includedBlocks = [];
+    const unreadSiblingBlocks = [];
+
+    for (const blk of blocks) {
+      const isSelected = g.selectedBlockTitles.has(blk.title);
+      const isAlways = Boolean(blk.alwaysInclude);
+      if (isSelected || isAlways) {
+        if (turnState && !isSelected) {
+          const readKey = `${node.id}#${blk.id}`;
+          if (!turnState.readNodeIds.has(readKey)) {
+            turnState.readNodeIds.add(readKey);
+            turnState.readChars += String(blk.content || '').length;
+          }
+        }
+        includedBlocks.push({ blk, tag: isAlways && !isSelected ? '🔒随行必带' : '全文' });
+      } else {
+        unreadSiblingBlocks.push(blk);
+      }
+    }
+
+    const lines = [`### 【${g.entryPath}】（已展开 ${includedBlocks.length}/${blocks.length} 块）`];
+    for (const { blk, tag } of includedBlocks) {
+      lines.push(`\n#### [${tag}] ${blk.title}\n${blk.content || ''}`);
+    }
+
+    if (includeSiblingSummaries && unreadSiblingBlocks.length > 0) {
+      lines.push(
+        `\n#### [本条目其余未展开块概览（仅作背景防冲突参考，切勿凭概览擅自编造细节或提前剧透暗线）]`
+      );
+      for (const blk of unreadSiblingBlocks) {
+        lines.push(`- \`${blk.title}\`：${blk.summary || '（暂无概述）'}`);
+      }
+    }
+
+    formattedSnippets.push(lines.join('\n'));
+  }
+
+  return formattedSnippets;
 }
 
 export function buildWorldTreeSkillPrompt(tree, supportsVision = false) {
@@ -482,6 +671,23 @@ export function executeWorldTreeTool(
           blockTitle: block.title,
           content: block.content,
         };
+        // Auto-attach 🔒 alwaysInclude blocks of this entry if not yet read this turn
+        const autoIncluded = [];
+        for (const otherBlk of blocks) {
+          if (otherBlk.id === block.id || !otherBlk.alwaysInclude) continue;
+          const otherKey = `${hit.node.id}#${otherBlk.id}`;
+          if (!turnState.readNodeIds.has(otherKey)) {
+            turnState.readNodeIds.add(otherKey);
+            turnState.readChars += String(otherBlk.content || '').length;
+            autoIncluded.push({
+              blockTitle: otherBlk.title,
+              content: otherBlk.content,
+            });
+          }
+        }
+        if (autoIncluded.length > 0) {
+          blkRes.autoIncludedBlocks = autoIncluded;
+        }
         const blkImgs = Array.isArray(block.images) ? block.images : [];
         const entryImgs = Array.isArray(hit.node.images) ? hit.node.images : [];
         if (supportsVision) {
@@ -541,6 +747,8 @@ export function executeWorldTreeTool(
               title: b.title,
               summary: b.summary || '',
               charCount: String(b.content || '').length,
+              ...(b.alwaysInclude ? { alwaysInclude: true } : {}),
+              ...(b.pinned ? { blueLightPinned: true } : {}),
             };
             const bImgs = Array.isArray(b.images) ? b.images : [];
             if (supportsVision && bImgs.length > 0) {

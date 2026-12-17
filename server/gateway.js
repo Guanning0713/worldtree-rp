@@ -3,9 +3,11 @@ import path from 'path';
 import {
   buildWorldTreeSkillPrompt,
   executeWorldTreeTool,
+  formatDeliveredLoreForMain,
   getActiveBranches,
   getPinnedEntriesText,
   getWorldTreeTools,
+  scanGreenLightEntries,
 } from './worldTree.js';
 import { UPLOADS_DIR, LOGS_DIR, getConfig } from './storage.js';
 
@@ -168,7 +170,23 @@ function injectWorldTreeIntoMessages(incomingMessages, worldTree, supportsVision
  * - Deterministic context extraction: first 800 chars of system context + last N user/assistant turns (capped at 1200 chars each).
  * - Never sends image bytes to the sub-agent (only image metadata/captions if main model supports vision).
  */
-function buildSubAgentMessages(incomingMessages, worldTree, config) {
+function buildGreenLightPromptBlock(greenLightHits) {
+  if (!Array.isArray(greenLightHits) || greenLightHits.length === 0) return '';
+  const lines = greenLightHits.map(
+    (h) =>
+      `- ${h.path}（命中词：「${h.matchedKeyword}」| ${h.hasBlocks ? `${h.blockCount} 块` : '短条目'} | 短概括：${h.shortSummary}）`
+  );
+  return [
+    '=== 🟢 本轮绿灯关键词命中清单（网关已自动扫描，请优先判断） ===',
+    '以下条目在最近对话中被绿灯关键词触发。请你逐条判断：',
+    '1. 若只是顺口一提或与当前剧情无关，直接忽略、不要展开；',
+    '2. 若与当前剧情相关，请调用 read_nodes(["枝干/条目"]) 查看其分块目录，并进一步挑选需要展开的具体块（标有 alwaysInclude 的随行固定块系统会自动注入，无需重复担心）。',
+    ...lines,
+    '=== 结束 ===',
+  ].join('\n');
+}
+
+function buildSubAgentMessages(incomingMessages, worldTree, config, greenLightHits = []) {
   const list = Array.isArray(incomingMessages) ? incomingMessages : [];
   const historyLimit = Math.max(2, Number(config.subAgentHistoryTurns) || 6);
   const supportsVisionForMain = Boolean(config.supportsVision);
@@ -193,17 +211,20 @@ function buildSubAgentMessages(incomingMessages, worldTree, config) {
     .filter((m) => m.content);
 
   const skillPrompt = buildWorldTreeSkillPrompt(worldTree, supportsVisionForMain);
+  const greenLightBlock = buildGreenLightPromptBlock(greenLightHits);
   const subSystem = [
     '你是专职的「世界树知识检索子代理」。你的唯一任务是：根据下方最近对话与用户最新发言，调用工具从世界树仓库中找齐主模型写正文所需的全部设定块。',
     '严格规则：',
     '1. 你【不要】写小说正文、不要扮演角色！你只需要专心调用 search_tree / browse_tree / read_nodes 把相关条目和具体分块原文查全。',
-    '2. 看到大条目的长概括（块目录）后，必须继续调用 read_nodes(["枝干/条目#块名"]) 读取所有与本轮剧情相关的块原文；若读到的正文里出现新的关键专有名词，请继续追查。',
+    '2. 若下方存在「🟢 绿灯关键词命中清单」，先逐条判断是否与当前剧情真正相关；相关的条目直接调 read_nodes 展开并挑块，无关的忽略。同时仍需对未命中绿灯但剧情涉及的其他概念主动用 search_tree / browse_tree 检索。',
+    '3. 看到大条目的长概括（块目录）后，必须继续调用 read_nodes(["枝干/条目#块名"]) 读取所有与本轮剧情相关的块原文；若读到的正文里出现新的关键专有名词，请继续追查。',
     supportsVisionForMain
-      ? '3. 主模型支持识图：若遇到与当前场景/人物外貌相关的附带图片，也可一并调用 read_nodes(["枝干/条目@img:图片名"]) 标记，网关会自动把图片转交给主模型。'
+      ? '4. 主模型支持识图：若遇到与当前场景/人物外貌相关的附带图片，也可一并调用 read_nodes(["枝干/条目@img:图片名"]) 标记，网关会自动把图片转交给主模型。'
       : '',
-    '4. 当所有必要设定块都已读取完毕后，直接回复一句 "DONE" 即可结束检索。',
+    '5. 当所有必要设定块都已读取完毕后，直接回复一句 "DONE" 即可结束检索。',
     '',
     sysText ? `=== 当前角色与基础背景节选 ===\n${sysText}\n=== 结束 ===\n` : '',
+    greenLightBlock ? `${greenLightBlock}\n` : '',
     skillPrompt,
   ]
     .filter(Boolean)
@@ -273,15 +294,21 @@ function attachRetrievedLoreToLastUserMessage(messages, loreSnippets, collectedI
   return { messages: out, attachedCount: validImages.length };
 }
 
-function buildRecencyReminder(worldTree, supportsVision) {
+function buildRecencyReminder(worldTree, supportsVision, greenLightHits = []) {
   const names = getActiveBranches(worldTree).map((b) => b.name).join('、');
   if (!names) return null;
   const imgHint = supportsVision
     ? '，若条目附带相关图片（立绘/三视图/服饰/场景/地图/物品等）请同步用 "枝干/条目@img:图片名" 按需查看后再动笔'
     : '';
+  const glBlock = buildGreenLightPromptBlock(greenLightHits);
   return {
     role: 'system',
-    content: `[系统硬性指令·禁止偷懒] 动笔写正文前，必须检查本轮剧情涉及的所有地名、人物、物品、势力（当前世界树枝干：${names}）。只要剧情会前往、互动或描写该对象：第1步先调 search_tree（查不到调 browse_tree）看短概括；第2步调 read_nodes(["枝干/条目"]) 看长概括（文字块目录）；第3步必须再调 read_nodes(["枝干/条目#块名"]) 读取相关文字块原文${imgHint}！严禁只看概括就凭空编造！`,
+    content: [
+      glBlock,
+      `[系统硬性指令·禁止偷懒] 动笔写正文前，必须检查本轮剧情涉及的所有地名、人物、物品、势力（当前世界树枝干：${names}）。只要剧情会前往、互动或描写该对象：第1步先调 search_tree（查不到调 browse_tree）看短概括；第2步调 read_nodes(["枝干/条目"]) 看长概括（文字块目录）；第3步必须再调 read_nodes(["枝干/条目#块名"]) 读取相关文字块原文${imgHint}！严禁只看概括就凭空编造！`,
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
   };
 }
 
@@ -431,6 +458,12 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
   const autoAttachImages = config.autoAttachImages !== false;
   const activeBranches = getActiveBranches(worldTree);
 
+  // Gateway-side Green Light scan (keyword trigger -> sub-agent / AI judgment)
+  const greenLightHits =
+    config.greenLightEnabled !== false && activeBranches.length > 0
+      ? scanGreenLightEntries(incoming.messages, worldTree, config.greenLightScanDepth)
+      : [];
+
   const useSubAgent =
     Boolean(config.subAgentEnabled) &&
     Boolean(config.subAgentApiKey) &&
@@ -500,14 +533,20 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
   };
 
   try {
+    if (greenLightHits.length > 0) {
+      pushTraceToClient(
+        `[🟢 绿灯命中] 触发 ${greenLightHits.length} 条（${greenLightHits.map((h) => h.nodeName).join('、')}）→ 交由${useSubAgent ? '子代理' : 'AI'}判断开关与挑块\n`
+      );
+    }
+
     // ============================================================
     // Phase 0 (Optional): Sub-Agent Retrieval Loop (cheap model)
     // ============================================================
     if (useSubAgent) {
       const subMaxRounds = Math.min(10, Math.max(1, Number(config.subAgentMaxRounds) || 6));
       const subTools = getWorldTreeTools(supportsVision);
-      const subMessages = buildSubAgentMessages(incoming.messages, worldTree, config);
-      const collectedLoreSnippets = [];
+      const subMessages = buildSubAgentMessages(incoming.messages, worldTree, config, greenLightHits);
+      const retrievedItems = [];
       const seenLoreKeys = new Set();
       const subCollectedImages = [];
 
@@ -570,7 +609,11 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
                   !seenLoreKeys.has(item.path)
                 ) {
                   seenLoreKeys.add(item.path);
-                  collectedLoreSnippets.push(`【${item.path}】\n${item.content}`);
+                  retrievedItems.push({
+                    path: item.path,
+                    level: item.level,
+                    content: item.content,
+                  });
                 }
               }
             } catch {
@@ -598,10 +641,16 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
         }
       }
 
-      // Deliver harvested raw lore blocks & images INSIDE the last user message
+      // Format harvested lore: selected block full text + 🔒 alwaysInclude blocks + sibling block summaries
+      const formattedSnippets = formatDeliveredLoreForMain(worldTree, retrievedItems, {
+        includeSiblingSummaries: config.includeSiblingBlockSummaries !== false,
+        turnState,
+      });
+
+      // Deliver formatted lore blocks & images INSIDE the last user message
       const delivered = attachRetrievedLoreToLastUserMessage(
         workingMessages,
-        collectedLoreSnippets,
+        formattedSnippets,
         subCollectedImages,
         supportsVision
       );
@@ -609,7 +658,7 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
       attachedImages += delivered.attachedCount;
 
       pushTraceToClient(
-        `[子代理交付] 共交付 ${collectedLoreSnippets.length} 块设定 (${turnState.readChars} 字)${delivered.attachedCount > 0 ? ` + ${delivered.attachedCount} 张图` : ''} → 转交主模型 ${modelToUse}\n`
+        `[子代理交付] 共交付 ${formattedSnippets.length} 个条目 (${turnState.readChars} 字)${delivered.attachedCount > 0 ? ` + ${delivered.attachedCount} 张图` : ''} → 转交主模型 ${modelToUse}\n`
       );
     }
 
@@ -631,7 +680,7 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
               content:
                 '[系统提醒] 子代理已为你检索并交付了部分设定（见用户消息末尾的 <worldtree_retrieved_lore>）。若资料已够用，请直接输出完整正文；若发现遗漏了关键设定，可再调 1 次工具补查。',
             }
-          : buildRecencyReminder(worldTree, supportsVision);
+          : buildRecencyReminder(worldTree, supportsVision, greenLightHits);
         if (reminder) messagesForThisRound = [...workingMessages, reminder];
       }
 
@@ -817,6 +866,7 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
       durationMs: Date.now() - startTime,
       rounds: roundUsages.length || 1,
       subAgentRounds,
+      greenLightHits: greenLightHits.length,
       toolCalls: toolTrace.length,
       readPercent: turnState.readPercent,
       readChars: turnState.readChars,

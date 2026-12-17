@@ -33,7 +33,7 @@ if not defined NODE_EXE (
   echo.
   echo   [失败] 无法获取 Node 运行环境。
   echo.
-  echo   请手动安装 Node.js (v18 或更高版本) 后重新双击本文件：
+  echo   请手动安装 Node.js （v18 或更高版本） 后重新双击本文件：
   echo     国内镜像  https://npmmirror.com/mirrors/node/
   echo     官网      https://nodejs.org/
   echo.
@@ -149,7 +149,7 @@ for /f "tokens=1 delims=." %%a in ('"%NODE_EXE%" -v 2^>nul') do (
 )
 set "NODE_MAJOR=%RAW_MAJ:v=%"
 if %NODE_MAJOR% LSS 18 (
-  echo       [提示] 检测到旧版 Node (%RAW_MAJ%.x)，需要 v18+，将改用内置便携版。
+  echo       [提示] 检测到旧版 Node （%RAW_MAJ%.x），需要 v18+，将改用内置便携版。
   set "NODE_EXE="
 )
 exit /b 0

@@ -150,6 +150,7 @@ export function parseWorldInfoToBranch(raw, filename = 'world.json') {
         content: contentStr,
         blocks,
         pinned: false,
+        greenLight: !e.constant && primaryKeys.length > 0,
         wasConstant: Boolean(e.constant),
         images: [],
       };
@@ -180,6 +181,7 @@ export function mergeImportedBranch(existingBranch, incomingBranch) {
       summaryGenerated: Boolean(prev.summaryGenerated),
       blocks: contentUnchanged && Array.isArray(prev.blocks) && prev.blocks.length > 0 ? prev.blocks : n.blocks,
       pinned: Boolean(prev.pinned),
+      greenLight: typeof prev.greenLight === 'boolean' ? prev.greenLight : Boolean(n.greenLight),
       images: Array.isArray(prev.images) ? prev.images : [],
       originalContent: prev.originalContent,
     };

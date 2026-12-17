@@ -177,15 +177,24 @@ export default function NodeEditor({
         />
       </div>
 
-      <label className="check-row warn-check">
-        <input
-          type="checkbox"
-          checked={Boolean(node.pinned)}
-          onChange={(e) => onChangeField('pinned', e.target.checked)}
-        />
-        <Pin size={13} />
-        <span>设为「常驻设定」（每轮固定注入，无需检索）</span>
-      </label>
+      <div className="stack-xs">
+        <label className="check-row warn-check">
+          <input
+            type="checkbox"
+            checked={Boolean(node.pinned)}
+            onChange={(e) => onChangeField('pinned', e.target.checked)}
+          />
+          <span>🔵 设为「蓝灯常驻」（每轮系统直接注入，不询问子代理）</span>
+        </label>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={Boolean(node.greenLight)}
+            onChange={(e) => onChangeField('greenLight', e.target.checked)}
+          />
+          <span>🟢 开启「绿灯触发」（对话命中名称/别名时，由网关触发并交子代理判断是否展开与挑块）</span>
+        </label>
+      </div>
 
       <div className="field">
         <div className="label-row">
@@ -232,6 +241,8 @@ export default function NodeEditor({
                 <summary className="block-summary">
                   <span className="block-summary-left">
                     <strong className="text-blue">#{blk.title}</strong>
+                    {blk.pinned && <span className="badge blue">🔵蓝灯</span>}
+                    {blk.alwaysInclude && <span className="badge">🔒必带</span>}
                     {(blk.images || []).length > 0 && (
                       <span className="badge">图×{blk.images.length}</span>
                     )}
@@ -312,6 +323,33 @@ export default function NodeEditor({
                     >
                       <Trash2 size={12} />
                     </button>
+                  </div>
+
+                  <div className="row-wrap" style={{ gap: 12 }}>
+                    <label className="check-row" style={{ margin: 0, fontSize: 12 }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(blk.pinned)}
+                        onChange={(e) => {
+                          const next = structuredClone(node.blocks);
+                          next[bIdx].pinned = e.target.checked;
+                          onChangeField('blocks', next);
+                        }}
+                      />
+                      <span>🔵 蓝灯常驻块（每轮直接注入）</span>
+                    </label>
+                    <label className="check-row" style={{ margin: 0, fontSize: 12 }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(blk.alwaysInclude)}
+                        onChange={(e) => {
+                          const next = structuredClone(node.blocks);
+                          next[bIdx].alwaysInclude = e.target.checked;
+                          onChangeField('blocks', next);
+                        }}
+                      />
+                      <span>🔒 随行固定块（触发本条目时必带，不问子代理）</span>
+                    </label>
                   </div>
 
                   <input

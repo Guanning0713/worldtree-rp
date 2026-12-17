@@ -53,6 +53,11 @@ const DEFAULT_CONFIG = {
   subAgentHistoryTurns: 6,
   mainMaxRoundsAfterSubAgent: 1,
 
+  // Green Light (keyword scan -> sub-agent / AI judgment) & Delivery View
+  greenLightEnabled: true,
+  greenLightScanDepth: 4,
+  includeSiblingBlockSummaries: true,
+
   // Multi-device LAN & security
   allowLan: true,
   accessToken: '',

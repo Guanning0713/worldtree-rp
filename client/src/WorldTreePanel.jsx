@@ -329,10 +329,12 @@ export default function WorldTreePanel({
           <span>{((stats?.activeChars || 0) / 10000).toFixed(2)} 万字</span>
         </div>
         <div className="row-between muted-xs">
-          <span className={(stats?.pinnedNodes || 0) > 0 ? 'text-warn' : ''}>
-            📌 常驻：{stats?.pinnedNodes || 0} 条 ({stats?.pinnedChars || 0} 字)
+          <span className={(stats?.pinnedNodes || 0) + (stats?.pinnedBlocks || 0) > 0 ? 'text-blue' : ''}>
+            🔵 蓝灯：{stats?.pinnedNodes || 0} 条{stats?.pinnedBlocks ? `+${stats.pinnedBlocks}块` : ''} ({stats?.pinnedChars || 0} 字)
           </span>
-          <span>点右侧 📌 原地切常驻</span>
+          <span className={(stats?.greenLightNodes || 0) > 0 ? 'text-accent' : ''}>
+            🟢 绿灯：{stats?.greenLightNodes || 0} 条{stats?.alwaysIncludeBlocks ? ` · 🔒必带 ${stats.alwaysIncludeBlocks} 块` : ''}
+          </span>
         </div>
         <input
           placeholder="筛选条目名 / 概述..."
@@ -501,6 +503,7 @@ export default function WorldTreePanel({
                             content: '',
                             blocks: [],
                             pinned: false,
+                            greenLight: false,
                             images: [],
                           });
                         }
@@ -532,8 +535,37 @@ export default function WorldTreePanel({
                             )}
                             {imgTotal > 0 && <span className="badge">图×{imgTotal}</span>}
                             <button
+                              className={`pin-btn ${node.greenLight && !node.pinned ? 'pinned' : ''}`}
+                              style={
+                                node.greenLight && !node.pinned
+                                  ? { color: '#22c55e', borderColor: 'rgba(34,197,94,0.45)', background: 'rgba(34,197,94,0.12)' }
+                                  : undefined
+                              }
+                              title={
+                                node.greenLight
+                                  ? '🟢 绿灯已开启：命中关键词时交子代理判断是否展开（点击关闭）'
+                                  : '点击开启 🟢 绿灯（命中关键词时交子代理判断是否展开）'
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                updateTree((t) => {
+                                  const b = t.branches.find((x) => x.id === branch.id);
+                                  const n = b?.nodes.find((x) => x.id === node.id);
+                                  if (n) n.greenLight = !n.greenLight;
+                                });
+                                notify(node.greenLight ? `已关闭「${node.name}」绿灯` : `已开启「${node.name}」🟢 绿灯触发`);
+                              }}
+                            >
+                              <span style={{ fontSize: 10, lineHeight: 1 }}>{node.greenLight && !node.pinned ? '🟢' : '⚪'}</span>
+                            </button>
+                            <button
                               className={`pin-btn ${node.pinned ? 'pinned' : ''}`}
-                              title={node.pinned ? '点击取消常驻' : '点击设为常驻（每轮固定注入）'}
+                              style={
+                                node.pinned
+                                  ? { color: '#38bdf8', borderColor: 'rgba(56,189,248,0.45)', background: 'rgba(56,189,248,0.14)' }
+                                  : undefined
+                              }
+                              title={node.pinned ? '🔵 蓝灯常驻中：每轮系统直接注入（点击取消）' : '点击设为 🔵 蓝灯常驻（每轮直接注入）'}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 updateTree((t) => {
@@ -541,10 +573,10 @@ export default function WorldTreePanel({
                                   const n = b?.nodes.find((x) => x.id === node.id);
                                   if (n) n.pinned = !n.pinned;
                                 });
-                                notify(node.pinned ? `已取消「${node.name}」常驻` : `已将「${node.name}」设为常驻`);
+                                notify(node.pinned ? `已取消「${node.name}」蓝灯常驻` : `已将「${node.name}」设为 🔵 蓝灯常驻`);
                               }}
                             >
-                              <Pin size={12} />
+                              <span style={{ fontSize: 10, lineHeight: 1 }}>{node.pinned ? '🔵' : '○'}</span>
                             </button>
                           </div>
                         </div>
