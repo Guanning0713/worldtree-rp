@@ -120,11 +120,15 @@ function extractMsgText(content) {
  * filters out 1-char keywords (preventing noisy false positives), and caps at 12 hits
  * for the Sub-Agent / AI to judge whether to activate & which blocks to open.
  */
-export function scanGreenLightEntries(messages, tree, scanDepth = 2) {
+export function scanGreenLightEntries(messages, tree, options = {}) {
+  const opts = typeof options === 'number' ? { scanDepth: options } : options || {};
   const list = Array.isArray(messages) ? messages : [];
-  const depth = Math.max(1, Math.min(10, Number(scanDepth) || 2));
+  const depth = Math.max(1, Math.min(20, Number(opts.scanDepth) || 2));
+  const scanScope = opts.scanScope === 'both' ? 'both' : 'user';
+  const maxHits = Math.max(1, Math.min(50, Number(opts.maxHits) || 12));
+
   const recentText = list
-    .filter((m) => m?.role === 'user')
+    .filter((m) => (scanScope === 'both' ? m?.role === 'user' || m?.role === 'assistant' : m?.role === 'user'))
     .slice(-depth)
     .map((m) => extractMsgText(m.content))
     .join('\n')
@@ -132,11 +136,10 @@ export function scanGreenLightEntries(messages, tree, scanDepth = 2) {
 
   if (!recentText.trim()) return [];
 
-  const MAX_GREEN_HITS = 12;
   const hits = [];
   for (const branch of getActiveBranches(tree)) {
     for (const node of branch.nodes || []) {
-      if (hits.length >= MAX_GREEN_HITS) break;
+      if (hits.length >= maxHits) break;
       if (!node.greenLight || node.pinned) continue;
       const keywords = [node.name, ...(Array.isArray(node.aliases) ? node.aliases : [])]
         .map((k) => String(k || '').trim())
@@ -162,7 +165,7 @@ export function scanGreenLightEntries(messages, tree, scanDepth = 2) {
         });
       }
     }
-    if (hits.length >= MAX_GREEN_HITS) break;
+    if (hits.length >= maxHits) break;
   }
   return hits;
 }

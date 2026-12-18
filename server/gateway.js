@@ -461,7 +461,11 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
   // Gateway-side Green Light scan (keyword trigger -> sub-agent / AI judgment)
   const greenLightHits =
     config.greenLightEnabled !== false && activeBranches.length > 0
-      ? scanGreenLightEntries(incoming.messages, worldTree, config.greenLightScanDepth)
+      ? scanGreenLightEntries(incoming.messages, worldTree, {
+          scanDepth: config.greenLightScanDepth,
+          scanScope: config.greenLightScanScope,
+          maxHits: config.greenLightMaxHits,
+        })
       : [];
 
   const useSubAgent =

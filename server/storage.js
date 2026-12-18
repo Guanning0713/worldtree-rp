@@ -55,7 +55,9 @@ const DEFAULT_CONFIG = {
 
   // Green Light (keyword scan -> sub-agent / AI judgment) & Delivery View
   greenLightEnabled: true,
-  greenLightScanDepth: 4,
+  greenLightScanDepth: 2,
+  greenLightScanScope: 'user', // 'user' | 'both'
+  greenLightMaxHits: 12,
   includeSiblingBlockSummaries: true,
 
   // Multi-device LAN & security

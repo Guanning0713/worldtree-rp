@@ -496,6 +496,85 @@ export default function App() {
             </SmoothAccordion>
 
             <SmoothAccordion
+              title="🟢 绿灯扫描 · 交付设置"
+              badge={
+                <span className={`badge ${config.greenLightEnabled !== false ? 'blue' : ''}`}>
+                  {config.greenLightEnabled !== false
+                    ? `深${config.greenLightScanDepth ?? 2} · 限${config.greenLightMaxHits ?? 12}`
+                    : '已关闭'}
+                </span>
+              }
+            >
+              <label className="check-row section-toggle">
+                <input
+                  type="checkbox"
+                  checked={config.greenLightEnabled !== false}
+                  onChange={(e) => saveConfigNow({ ...config, greenLightEnabled: e.target.checked })}
+                />
+                <span>开启 🟢 绿灯关键词扫描（命中交 AI 判断开关）</span>
+              </label>
+
+              {config.greenLightEnabled !== false && (
+                <div className="subagent-box stack-sm">
+                  <div className="field">
+                    <label>扫描范围</label>
+                    <select
+                      value={config.greenLightScanScope || 'user'}
+                      onChange={(e) => setConfig({ ...config, greenLightScanScope: e.target.value })}
+                    >
+                      <option value="user">仅扫用户发言（推荐，防自激）</option>
+                      <option value="both">同时扫用户与 AI 回复</option>
+                    </select>
+                  </div>
+                  <div className="grid-2">
+                    <div className="field">
+                      <label>扫描深度（最近条数）</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={config.greenLightScanDepth ?? 2}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            greenLightScanDepth: Math.max(1, Math.min(20, Number(e.target.value) || 2)),
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="field">
+                      <label>单轮最大候选数</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={config.greenLightMaxHits ?? 12}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            greenLightMaxHits: Math.max(1, Math.min(50, Number(e.target.value) || 12)),
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="muted-xs">
+                    自动忽略 1 字短词，修改深度/上限后点左上角「保存」生效。
+                  </div>
+                </div>
+              )}
+
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={config.includeSiblingBlockSummaries !== false}
+                  onChange={(e) => saveConfigNow({ ...config, includeSiblingBlockSummaries: e.target.checked })}
+                />
+                <span>👁️ 交付主模型时附带「同条目其余块概览」（防吃书）</span>
+              </label>
+            </SmoothAccordion>
+
+            <SmoothAccordion
               title="🧠 思考控制 · 识图 · 隐私日志"
               badge={
                 <span className="badge blue">
