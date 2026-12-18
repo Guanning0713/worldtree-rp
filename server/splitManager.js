@@ -28,24 +28,29 @@ export function createTreeBackup(reason = '手动备份') {
     }
   }
 
-  writeJson(filePath, {
+  const meta = {
     id,
     createdAt: now.toISOString(),
     displayTime: now.toLocaleString('zh-CN', { hour12: false }),
     reason,
     nodeCount,
     blockCount,
-    tree,
-  });
+  };
 
-  // Prune oldest backups beyond MAX_BACKUPS
+  writeJson(filePath, { ...meta, tree });
+  writeJson(path.join(BACKUPS_DIR, `${id}.meta.json`), meta);
+
+  // Prune oldest backups beyond MAX_BACKUPS (including paired .meta.json files)
   const all = listTreeBackups();
   if (all.length > MAX_BACKUPS) {
     for (const old of all.slice(MAX_BACKUPS)) {
-      try {
-        fs.unlinkSync(path.join(BACKUPS_DIR, `${old.id}.json`));
-      } catch {
-        // ignore
+      for (const fName of [`${old.id}.json`, `${old.id}.meta.json`]) {
+        try {
+          const p = path.join(BACKUPS_DIR, fName);
+          if (fs.existsSync(p)) fs.unlinkSync(p);
+        } catch {
+          // ignore
+        }
       }
     }
   }
@@ -57,12 +62,16 @@ export function listTreeBackups() {
   if (!fs.existsSync(BACKUPS_DIR)) return [];
   return fs
     .readdirSync(BACKUPS_DIR)
-    .filter((f) => f.endsWith('.json'))
+    .filter((f) => f.endsWith('.json') && !f.endsWith('.meta.json'))
     .map((f) => {
-      const data = readJson(path.join(BACKUPS_DIR, f), null);
+      const id = path.basename(f, '.json');
+      const metaPath = path.join(BACKUPS_DIR, `${id}.meta.json`);
+      const data = fs.existsSync(metaPath)
+        ? readJson(metaPath, null)
+        : readJson(path.join(BACKUPS_DIR, f), null);
       if (!data) return null;
       return {
-        id: data.id || path.basename(f, '.json'),
+        id: data.id || id,
         createdAt: data.createdAt || '',
         displayTime: data.displayTime || '',
         reason: data.reason || '自动备份',
@@ -81,7 +90,14 @@ export function restoreTreeBackup(backupId) {
     throw new Error(`找不到备份文件: ${safeId}`);
   }
   const snap = readJson(filePath, null);
-  if (!snap?.tree) throw new Error('备份文件已损坏');
+  if (
+    !snap?.tree ||
+    !Array.isArray(snap.tree.branches) ||
+    snap.tree.branches.length === 0 ||
+    snap.tree.branches.some((b) => !b || typeof b !== 'object' || !Array.isArray(b.nodes))
+  ) {
+    throw new Error('备份文件已损坏或不包含有效枝干，已拒绝还原以防清库');
+  }
 
   // Auto-backup current state before restoring, so restore itself is reversible!
   createTreeBackup(`还原 ${safeId} 前自动保护`);
@@ -353,6 +369,25 @@ export async function handleAiSplitBlocks(req, res, { config }) {
     let completed = 0;
     let failed = 0;
     let aborted = false;
+    let dirty = false;
+    let saveTimer = null;
+
+    const flushSave = () => {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      if (!dirty) return;
+      dirty = false;
+      saveWorldTree(tree);
+    };
+
+    const scheduleSave = () => {
+      dirty = true;
+      if (!saveTimer) {
+        saveTimer = setTimeout(flushSave, 1500);
+      }
+    };
 
     res.on('close', () => {
       if (!res.writableEnded) aborted = true;
@@ -373,7 +408,7 @@ export async function handleAiSplitBlocks(req, res, { config }) {
             aiMode,
           });
           completed += 1;
-          saveWorldTree(tree);
+          scheduleSave();
           send({
             type: 'progress',
             completed,
@@ -396,7 +431,11 @@ export async function handleAiSplitBlocks(req, res, { config }) {
       }
     };
 
-    await Promise.all(Array.from({ length: Math.min(concurrency, total) }, () => worker()));
+    try {
+      await Promise.all(Array.from({ length: Math.min(concurrency, total) }, () => worker()));
+    } finally {
+      flushSave();
+    }
     send({ type: 'done', completed, failed, total, backupId: backup.id });
   } catch (err) {
     send({ type: 'error', message: err.message || 'AI 切块失败' });

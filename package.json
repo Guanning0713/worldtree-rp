@@ -1,6 +1,6 @@
 {
   "name": "worldtree-rp",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "main": "plugin.js",
   "description": "Zero-intrusion Agent Knowledge Gateway & 3-level WorldTree Repository for SillyTavern (PC + Android Termux)",
   "author": "Guanning0713",
@@ -24,6 +24,7 @@
     "cors": "^2.8.5",
     "express": "^5.1.0",
     "lucide-react": "^0.511.0",
+    "motion": "^15.0.3",
     "multer": "^2.0.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"

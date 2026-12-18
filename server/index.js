@@ -97,10 +97,11 @@ app.use((req, res, next) => {
     });
   }
 
+  const lowerPath = String(req.path || '').toLowerCase();
   const isProtected =
-    req.path.startsWith('/api/') ||
-    req.path.startsWith('/v1/') ||
-    req.path.startsWith('/uploads/');
+    lowerPath.startsWith('/api/') ||
+    lowerPath.startsWith('/v1/') ||
+    lowerPath.startsWith('/uploads/');
   if (!isProtected) return next();
   if (isLoopbackRequest(req)) return next();
 
@@ -121,7 +122,15 @@ app.use((req, res, next) => {
   return res.status(401).json({ ok: false, error: '多端访问口令无效或未提供' });
 });
 
-app.use('/uploads', express.static(UPLOADS_DIR));
+app.use(
+  '/uploads',
+  (_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    next();
+  },
+  express.static(UPLOADS_DIR)
+);
 
 function getLanAddresses(port) {
   const nets = os.networkInterfaces();
@@ -150,6 +159,7 @@ app.get('/v1/models', async (_req, res) => {
       const upstreamUrl = `${config.apiBaseUrl.replace(/\/+$/, '')}/models`;
       const upstreamRes = await fetch(upstreamUrl, {
         headers: { Authorization: `Bearer ${config.apiKey}` },
+        signal: AbortSignal.timeout(25000),
       });
       if (upstreamRes.ok) {
         const data = await upstreamRes.json();
@@ -212,13 +222,25 @@ app.post('/api/config', (req, res) => {
 async function fetchUpstreamModelsHandler(req, res) {
   const saved = getConfig();
   const useSub = Boolean(req.body?.useSubAgent);
-  // Use temporary URL/Key from POST body if provided (never mutates saved config on failure!)
-  const baseUrl = String(
-    req.body?.apiBaseUrl || (useSub ? saved.subAgentBaseUrl : saved.apiBaseUrl) || ''
-  ).trim();
-  const apiKey = String(
-    req.body?.apiKey || (useSub ? saved.subAgentApiKey : saved.apiKey) || ''
-  ).trim();
+  const savedBaseUrl = String(useSub ? saved.subAgentBaseUrl : saved.apiBaseUrl || '').trim();
+  const requestedBaseUrl = String(req.body?.apiBaseUrl || '').trim();
+  const requestedApiKey = String(req.body?.apiKey || '').trim();
+
+  // Prevent sending the saved API key to an arbitrary unsaved base URL (SSRF / key exfiltration guard)
+  if (
+    requestedBaseUrl &&
+    savedBaseUrl &&
+    requestedBaseUrl.replace(/\/+$/, '') !== savedBaseUrl.replace(/\/+$/, '') &&
+    !requestedApiKey
+  ) {
+    return res.status(400).json({
+      ok: false,
+      error: '更换新 Base URL 拉取模型时，请同时填入对应的 API Key 或先保存配置，以防旧 Key 发送到其他地址',
+    });
+  }
+
+  const baseUrl = requestedBaseUrl || savedBaseUrl;
+  const apiKey = requestedApiKey || String(useSub ? saved.subAgentApiKey : saved.apiKey || '').trim();
   if (!baseUrl) {
     return res.status(400).json({ ok: false, error: '请先填写上游 API Base URL' });
   }
@@ -229,6 +251,7 @@ async function fetchUpstreamModelsHandler(req, res) {
     const upstreamUrl = `${baseUrl.replace(/\/+$/, '')}/models`;
     const r = await fetch(upstreamUrl, {
       headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(25000),
     });
     if (!r.ok) {
       const txt = await r.text();
@@ -517,20 +540,41 @@ app.post('/api/worldtree/upload-world', upload.single('file'), (req, res) => {
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB hard limit
 
+function detectImageExtFromMagicBytes(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return '.png';
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return '.jpg';
+  // GIF: GIF87a / GIF89a
+  if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return '.gif';
+  // WebP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return '.webp';
+  }
+  return null;
+}
+
 app.post('/api/worldtree/upload-image', upload.single('file'), (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ ok: false, error: '未选择图片' });
-    if (!String(req.file.mimetype || '').startsWith('image/')) {
-      return res.status(400).json({ ok: false, error: '仅支持上传图片文件（PNG/JPG/WebP）' });
-    }
     if (req.file.size > MAX_IMAGE_BYTES) {
       return res.status(400).json({
         ok: false,
         error: `图片过大 (${(req.file.size / 1024 / 1024).toFixed(2)}MB)，单张上限为 5MB，请压缩后再上传`,
       });
     }
-    const ext = path.extname(req.file.originalname).toLowerCase() || '.jpg';
-    const fileName = `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}${ext}`;
+    const safeExt = detectImageExtFromMagicBytes(req.file.buffer);
+    if (!safeExt) {
+      return res.status(400).json({
+        ok: false,
+        error: '文件内容校验失败：仅支持真实 PNG / JPG / GIF / WebP 图片（拒绝伪装文件）',
+      });
+    }
+    const fileName = `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}${safeExt}`;
     fs.writeFileSync(path.join(UPLOADS_DIR, fileName), req.file.buffer);
     res.json({
       ok: true,

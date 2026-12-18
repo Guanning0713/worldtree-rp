@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { ChevronRight, Copy, Download, FlaskConical, RefreshCw, Save, Sparkles } from 'lucide-react';
 import WorldTreePanel from './WorldTreePanel.jsx';
 import MonitorPanel from './components/MonitorPanel.jsx';
@@ -6,32 +7,10 @@ import SnowfallOverlay from './components/SnowfallOverlay.jsx';
 import ForgeOverlay from './components/ForgeOverlay.jsx';
 import RainOverlay from './components/RainOverlay.jsx';
 import SpringOverlay from './components/SpringOverlay.jsx';
+import SakuraOverlay from './components/SakuraOverlay.jsx';
 import ThemePopover from './components/ThemePopover.jsx';
-
-function SmoothAccordion({ title, badge, children, defaultOpen = false }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className={`config-accordion ${open ? 'is-open' : ''}`}>
-      <button
-        type="button"
-        className="config-accordion-head"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="row-xs">
-          <ChevronRight size={13} className="accordion-chevron" />
-          <span>{title}</span>
-        </span>
-        {badge}
-      </button>
-      <div className="smooth-collapse">
-        <div className="smooth-collapse-inner">
-          <div className="config-accordion-body stack-sm">{children}</div>
-        </div>
-      </div>
-    </div>
-  );
-}
+import SideFlyout from './components/SideFlyout.jsx';
+import CustomSelect from './components/CustomSelect.jsx';
 
 export default function App() {
   const [config, setConfig] = useState(null);
@@ -53,9 +32,11 @@ export default function App() {
   const [newSubApiKey, setNewSubApiKey] = useState('');
   const [newAccessToken, setNewAccessToken] = useState('');
   const [toast, setToast] = useState('');
+  const [activeFlyout, setActiveFlyout] = useState(''); // '' | 'subagent' | 'greenlight' | 'thinking' | 'sync'
+  const [flyoutAnchor, setFlyoutAnchor] = useState(null);
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('worldtree_ui_theme') || 'linear';
-    return ['linear', 'spring', 'frost', 'forge', 'rain'].includes(saved) ? saved : 'linear';
+    return ['linear', 'spring', 'sakura', 'frost', 'forge', 'rain'].includes(saved) ? saved : 'linear';
   });
   const effectRef = useRef({
     density: (() => {
@@ -76,7 +57,17 @@ export default function App() {
 
   const notify = (msg) => {
     setToast(msg);
-    setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 4000);
+    setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 2200);
+  };
+
+  const toggleFlyout = (key, e) => {
+    if (activeFlyout === key) {
+      setActiveFlyout('');
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    setFlyoutAnchor({ top: rect.top, right: rect.right, height: rect.height });
+    setActiveFlyout(key);
   };
 
   const loadAll = async () => {
@@ -280,6 +271,7 @@ export default function App() {
   return (
     <>
       {theme === 'spring' && <SpringOverlay effectRef={effectRef} />}
+      {theme === 'sakura' && <SakuraOverlay effectRef={effectRef} />}
       {theme === 'frost' && <SnowfallOverlay effectRef={effectRef} />}
       {theme === 'forge' && <ForgeOverlay effectRef={effectRef} />}
       {theme === 'rain' && <RainOverlay effectRef={effectRef} />}
@@ -383,12 +375,12 @@ export default function App() {
                   </button>
                 </div>
                 {models.length > 0 ? (
-                  <select value={config.defaultModel || ''} onChange={(e) => setConfig({ ...config, defaultModel: e.target.value })}>
-                    <option value="">-- 选择模型 --</option>
-                    {models.map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
-                  </select>
+                  <CustomSelect
+                    value={config.defaultModel || ''}
+                    placeholder="-- 选择模型 --"
+                    options={models}
+                    onChange={(val) => setConfig({ ...config, defaultModel: val })}
+                  />
                 ) : (
                   <input
                     value={config.defaultModel || ''}
@@ -409,102 +401,193 @@ export default function App() {
                   手机酒馆连局域网 /v1 时，API Key 栏填此口令即可。
                 </div>
               </div>
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={Boolean(config.allowLan)}
+                  onChange={(e) => saveConfigNow({ ...config, allowLan: e.target.checked })}
+                />
+                <span>📱 允许局域网 / 手机连入（监听 0.0.0.0，修改后重启生效）</span>
+              </label>
             </div>
 
-            <SmoothAccordion
-              title="🤖 子代理查树（省主模型额度）"
-              badge={
-                <span className={`badge ${config.subAgentEnabled ? 'blue' : ''}`}>
-                  {config.subAgentEnabled ? '已启用' : '未启用'}
-                </span>
-              }
-            >
-                <label className="check-row section-toggle">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(config.subAgentEnabled)}
-                    onChange={(e) => setConfig({ ...config, subAgentEnabled: e.target.checked })}
-                  />
-                  <span>开启子代理查树模式</span>
-                </label>
+            <div className="flyout-nav-group">
+              {[
+                {
+                  key: 'subagent',
+                  title: '🤖 子代理查树（省主模型额度）',
+                  badge: (
+                    <span className={`badge ${config.subAgentEnabled ? 'blue' : ''}`}>
+                      {config.subAgentEnabled ? '已启用' : '未启用'}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'greenlight',
+                  title: '🟢 绿灯扫描 · 交付设置',
+                  badge: (
+                    <span className={`badge tabular ${config.greenLightEnabled !== false ? 'blue' : ''}`}>
+                      {config.greenLightEnabled !== false
+                        ? `深${config.greenLightScanDepth ?? 2} · 限${config.greenLightMaxHits ?? 12}`
+                        : '已关闭'}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'thinking',
+                  title: '🧠 思考控制 · 识图 · 隐私日志',
+                  badge: (
+                    <span className="badge blue">
+                      {config.supportsVision ? '视觉' : '纯文本'}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'sync',
+                  title: '📥 从本机酒馆目录批量同步',
+                  badge: <span className="muted-xs">同步</span>,
+                },
+              ].map((item) => {
+                const active = activeFlyout === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`flyout-trigger ${active ? 'active' : ''}`}
+                    aria-expanded={active}
+                    onClick={(e) => toggleFlyout(item.key, e)}
+                  >
+                    <span className="flyout-active-bar" />
+                    <span className="flyout-trigger-label">{item.title}</span>
+                    <span className="row-xs">
+                      {item.badge}
+                      <ChevronRight size={14} className="flyout-trigger-arrow" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-                {config.subAgentEnabled && (
-                  <div className="subagent-box stack-sm">
-                    <div className="field">
-                      <label>子代理 Base URL</label>
+            <div className="muted-xs" style={{ textAlign: 'center', padding: '4px 0 8px', opacity: 0.75 }}>
+              WorldTree RP v1.2 · © 2026 Guanning0713 · MIT License
+            </div>
+          </div>
+        </aside>
+
+        <SideFlyout
+          openKey={activeFlyout}
+          anchorRect={flyoutAnchor}
+          onClose={() => setActiveFlyout('')}
+          title={
+            activeFlyout === 'subagent'
+              ? '🤖 子代理查树（省主模型额度）'
+              : activeFlyout === 'greenlight'
+                ? '🟢 绿灯扫描 · 交付设置'
+                : activeFlyout === 'thinking'
+                  ? '🧠 思考控制 · 识图 · 隐私日志'
+                  : '📥 从本机酒馆目录批量同步'
+          }
+          badge={
+            activeFlyout === 'subagent' ? (
+              <span className={`badge ${config.subAgentEnabled ? 'blue' : ''}`}>
+                {config.subAgentEnabled ? '已启用' : '未启用'}
+              </span>
+            ) : activeFlyout === 'greenlight' ? (
+              <span className={`badge tabular ${config.greenLightEnabled !== false ? 'blue' : ''}`}>
+                {config.greenLightEnabled !== false
+                  ? `深${config.greenLightScanDepth ?? 2} · 限${config.greenLightMaxHits ?? 12}`
+                  : '已关闭'}
+              </span>
+            ) : activeFlyout === 'thinking' ? (
+              <span className="badge blue">{config.supportsVision ? '视觉' : '纯文本'}</span>
+            ) : null
+          }
+        >
+          {activeFlyout === 'subagent' && (
+            <>
+              <label className="check-row section-toggle">
+                <input
+                  type="checkbox"
+                  checked={Boolean(config.subAgentEnabled)}
+                  onChange={(e) => setConfig({ ...config, subAgentEnabled: e.target.checked })}
+                />
+                <span>开启子代理查树模式</span>
+              </label>
+
+              {config.subAgentEnabled && (
+                <div className="subagent-box stack-sm">
+                  <div className="field">
+                    <label>子代理 Base URL</label>
+                    <input
+                      value={config.subAgentBaseUrl || ''}
+                      onChange={(e) => setConfig({ ...config, subAgentBaseUrl: e.target.value })}
+                      placeholder="https://api.deepseek.com/v1"
+                    />
+                  </div>
+                  <div className="field">
+                    <label>子代理 Key（{config.hasSubAgentApiKey ? `已存 ${config.subAgentApiKeyMasked}` : '未配置'}）</label>
+                    <input
+                      type="password"
+                      value={newSubApiKey}
+                      onChange={(e) => setNewSubApiKey(e.target.value)}
+                      placeholder={config.hasSubAgentApiKey ? '已脱敏保护，填新值更换' : 'sk-...'}
+                    />
+                  </div>
+                  <div className="field">
+                    <div className="label-row">
+                      <span>子代理模型</span>
+                      <button className="ghost sm text-accent" onClick={() => handleFetchModels(true)} disabled={fetchingSubModels}>
+                        <RefreshCw size={11} /> {fetchingSubModels ? '拉取中…' : '拉取子模型'}
+                      </button>
+                    </div>
+                    {subModels.length > 0 ? (
+                      <CustomSelect
+                        value={config.subAgentModel || ''}
+                        placeholder="-- 选择子模型 --"
+                        options={subModels}
+                        onChange={(val) => setConfig({ ...config, subAgentModel: val })}
+                      />
+                    ) : (
                       <input
-                        value={config.subAgentBaseUrl || ''}
-                        onChange={(e) => setConfig({ ...config, subAgentBaseUrl: e.target.value })}
-                        placeholder="https://api.deepseek.com/v1"
+                        value={config.subAgentModel || ''}
+                        onChange={(e) => setConfig({ ...config, subAgentModel: e.target.value })}
+                        placeholder="如 deepseek-flash"
+                      />
+                    )}
+                  </div>
+                  <div className="grid-2-uneven">
+                    <div className="field">
+                      <label>主模型轮数</label>
+                      <CustomSelect
+                        value={String(config.mainMaxRoundsAfterSubAgent || 1)}
+                        options={[
+                          { value: '1', label: '1 次（最省 · 直接写）' },
+                          { value: '2', label: '2 次（可补查 1 次）' },
+                        ]}
+                        onChange={(val) => setConfig({ ...config, mainMaxRoundsAfterSubAgent: Number(val) })}
                       />
                     </div>
                     <div className="field">
-                      <label>子代理 Key（{config.hasSubAgentApiKey ? `已存 ${config.subAgentApiKeyMasked}` : '未配置'}）</label>
+                      <label>历史条数</label>
                       <input
-                        type="password"
-                        value={newSubApiKey}
-                        onChange={(e) => setNewSubApiKey(e.target.value)}
-                        placeholder={config.hasSubAgentApiKey ? '已脱敏保护，填新值更换' : 'sk-...'}
+                        type="number"
+                        min={2}
+                        max={20}
+                        value={config.subAgentHistoryTurns || 6}
+                        onChange={(e) => setConfig({ ...config, subAgentHistoryTurns: Number(e.target.value) || 6 })}
                       />
-                    </div>
-                    <div className="field">
-                      <div className="label-row">
-                        <span>子代理模型</span>
-                        <button className="ghost sm text-accent" onClick={() => handleFetchModels(true)} disabled={fetchingSubModels}>
-                          <RefreshCw size={11} /> {fetchingSubModels ? '拉取中…' : '拉取子模型'}
-                        </button>
-                      </div>
-                      {subModels.length > 0 ? (
-                        <select value={config.subAgentModel || ''} onChange={(e) => setConfig({ ...config, subAgentModel: e.target.value })}>
-                          <option value="">-- 选择子模型 --</option>
-                          {subModels.map((m) => (
-                            <option key={m} value={m}>{m}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          value={config.subAgentModel || ''}
-                          onChange={(e) => setConfig({ ...config, subAgentModel: e.target.value })}
-                          placeholder="如 deepseek-flash"
-                        />
-                      )}
-                    </div>
-                    <div className="grid-2-uneven">
-                      <div className="field">
-                        <label>主模型轮数</label>
-                        <select
-                          value={config.mainMaxRoundsAfterSubAgent || 1}
-                          onChange={(e) => setConfig({ ...config, mainMaxRoundsAfterSubAgent: Number(e.target.value) })}
-                        >
-                          <option value={1}>1 次（最省 · 直接写）</option>
-                          <option value={2}>2 次（可补查 1 次）</option>
-                        </select>
-                      </div>
-                      <div className="field">
-                        <label>历史条数</label>
-                        <input
-                          type="number"
-                          min={2}
-                          max={20}
-                          value={config.subAgentHistoryTurns || 6}
-                          onChange={(e) => setConfig({ ...config, subAgentHistoryTurns: Number(e.target.value) || 6 })}
-                        />
-                      </div>
                     </div>
                   </div>
-                )}
-            </SmoothAccordion>
+                </div>
+              )}
+              <button className="primary full-btn" onClick={() => saveConfigNow(config)}>
+                <Save size={13} /> 保存子代理配置
+              </button>
+            </>
+          )}
 
-            <SmoothAccordion
-              title="🟢 绿灯扫描 · 交付设置"
-              badge={
-                <span className={`badge ${config.greenLightEnabled !== false ? 'blue' : ''}`}>
-                  {config.greenLightEnabled !== false
-                    ? `深${config.greenLightScanDepth ?? 2} · 限${config.greenLightMaxHits ?? 12}`
-                    : '已关闭'}
-                </span>
-              }
-            >
+          {activeFlyout === 'greenlight' && (
+            <>
               <label className="check-row section-toggle">
                 <input
                   type="checkbox"
@@ -518,13 +601,14 @@ export default function App() {
                 <div className="subagent-box stack-sm">
                   <div className="field">
                     <label>扫描范围</label>
-                    <select
+                    <CustomSelect
                       value={config.greenLightScanScope || 'user'}
-                      onChange={(e) => setConfig({ ...config, greenLightScanScope: e.target.value })}
-                    >
-                      <option value="user">仅扫用户发言（推荐，防自激）</option>
-                      <option value="both">同时扫用户与 AI 回复</option>
-                    </select>
+                      options={[
+                        { value: 'user', label: '仅扫用户发言（推荐，防自激）' },
+                        { value: 'both', label: '同时扫用户与 AI 回复' },
+                      ]}
+                      onChange={(val) => setConfig({ ...config, greenLightScanScope: val })}
+                    />
                   </div>
                   <div className="grid-2">
                     <div className="field">
@@ -558,9 +642,7 @@ export default function App() {
                       />
                     </div>
                   </div>
-                  <div className="muted-xs">
-                    自动忽略 1 字短词，修改深度/上限后点左上角「保存」生效。
-                  </div>
+                  <div className="muted-xs">自动忽略 1 字短词，修改深度/上限后点下方保存生效。</div>
                 </div>
               )}
 
@@ -572,142 +654,162 @@ export default function App() {
                 />
                 <span>👁️ 交付主模型时附带「同条目其余块概览」（防吃书）</span>
               </label>
-            </SmoothAccordion>
 
-            <SmoothAccordion
-              title="🧠 思考控制 · 识图 · 隐私日志"
-              badge={
-                <span className="badge blue">
-                  {config.supportsVision ? '视觉' : '纯文本'}
-                </span>
-              }
-            >
-                <div className="grid-2">
-                  <div className="field">
-                    <label>查树轮思考</label>
-                    <select value={config.toolThinkingMode || 'disabled'} onChange={(e) => setConfig({ ...config, toolThinkingMode: e.target.value })}>
-                      <option value="disabled">强制关闭</option>
-                      <option value="low">low</option>
-                      <option value="passthrough">不干预</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label>正文轮思考</label>
-                    <select value={config.finalThinkingMode || 'disabled'} onChange={(e) => setConfig({ ...config, finalThinkingMode: e.target.value })}>
-                      <option value="disabled">强制关闭</option>
-                      <option value="low">low</option>
-                      <option value="passthrough">不干预</option>
-                    </select>
-                  </div>
-                </div>
+              <button className="primary full-btn" onClick={() => saveConfigNow(config)}>
+                <Save size={13} /> 保存绿灯与交付设置
+              </button>
+            </>
+          )}
+
+          {activeFlyout === 'thinking' && (
+            <>
+              <div className="grid-2">
                 <div className="field">
-                  <label>关思考附加 JSON</label>
-                  <input
-                    className="mono"
-                    value={config.disableThinkingParamsJson || ''}
-                    onChange={(e) => setConfig({ ...config, disableThinkingParamsJson: e.target.value })}
+                  <label>查树轮思考</label>
+                  <CustomSelect
+                    value={config.toolThinkingMode || 'disabled'}
+                    options={[
+                      { value: 'disabled', label: '强制关闭' },
+                      { value: 'low', label: 'low' },
+                      { value: 'passthrough', label: '不干预' },
+                    ]}
+                    onChange={(val) => setConfig({ ...config, toolThinkingMode: val })}
                   />
                 </div>
-                <button className="full-btn" onClick={handleTestThinking} disabled={testingThinking}>
-                  <FlaskConical size={14} /> {testingThinking ? '正在实测…' : '实测哪个参数能真正关思考'}
-                </button>
+                <div className="field">
+                  <label>正文轮思考</label>
+                  <CustomSelect
+                    value={config.finalThinkingMode || 'disabled'}
+                    options={[
+                      { value: 'disabled', label: '强制关闭' },
+                      { value: 'low', label: 'low' },
+                      { value: 'passthrough', label: '不干预' },
+                    ]}
+                    onChange={(val) => setConfig({ ...config, finalThinkingMode: val })}
+                  />
+                </div>
+              </div>
+              <div className="field">
+                <label>关思考附加 JSON</label>
+                <input
+                  className="mono"
+                  value={config.disableThinkingParamsJson || ''}
+                  onChange={(e) => setConfig({ ...config, disableThinkingParamsJson: e.target.value })}
+                />
+              </div>
+              <button className="full-btn" onClick={handleTestThinking} disabled={testingThinking}>
+                <FlaskConical size={14} /> {testingThinking ? '正在实测…' : '实测哪个参数能真正关思考'}
+              </button>
 
-                {thinkingReport && (
-                  <div className="stack-xs">
-                    {thinkingReport.results.map((r, i) => (
-                      <div className={`probe-card ${r.thinkingDisabled ? 'ok' : ''}`} key={i}>
-                        <div className="row-between">
-                          <span className={r.thinkingDisabled ? 'text-accent' : ''}>
-                            {r.ok ? (r.thinkingDisabled ? '✅ 已关思考' : '⚠️ 仍在思考') : `❌ ${r.status}`} · {r.label}
-                          </span>
-                          {r.ok && (
-                            <button
-                              className="ghost sm text-accent"
-                              onClick={() => saveConfigNow({ ...config, disableThinkingParamsJson: r.paramsJson })}
-                            >
-                              采用
-                            </button>
-                          )}
-                        </div>
-                        <div className="muted-xs">{r.durationMs}ms · {r.detail}</div>
+              {thinkingReport && (
+                <div className="stack-xs">
+                  {thinkingReport.results.map((r, i) => (
+                    <div className={`probe-card ${r.thinkingDisabled ? 'ok' : ''}`} key={i}>
+                      <div className="row-between">
+                        <span className={r.thinkingDisabled ? 'text-accent' : ''}>
+                          {r.ok ? (r.thinkingDisabled ? '✅ 已关思考' : '⚠️ 仍在思考') : `❌ ${r.status}`} · {r.label}
+                        </span>
+                        {r.ok && (
+                          <button
+                            className="ghost sm text-accent"
+                            onClick={() => saveConfigNow({ ...config, disableThinkingParamsJson: r.paramsJson })}
+                          >
+                            采用
+                          </button>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                )}
-
-                <label className="check-row">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(config.streamTraceToReasoning)}
-                    onChange={(e) => setConfig({ ...config, streamTraceToReasoning: e.target.checked })}
-                  />
-                  <span>查树时向酒馆思考框推送 [检索] 日志</span>
-                </label>
-
-                <label className="check-row">
-                  <input
-                    type="checkbox"
-                    checked={config.enableGatewayLogs !== false}
-                    onChange={(e) => saveConfigNow({ ...config, enableGatewayLogs: e.target.checked })}
-                  />
-                  <span>
-                    把审计日志写入本地 <code>data/logs/</code>
-                    {config.enableGatewayLogs === false && (
-                      <strong className="text-accent"> （已关闭）</strong>
-                    )}
-                  </span>
-                </label>
-
-                <label className="check-row">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(config.supportsVision)}
-                    onChange={(e) => saveConfigNow({ ...config, supportsVision: e.target.checked })}
-                  />
-                  <span>
-                    模型支持识图（{config.supportsVision ? <strong className="text-accent">视觉模式</strong> : '纯文本：图片隐身'}）
-                  </span>
-                </label>
-
-                {config.supportsVision && (
-                  <label className="check-row indent text-blue">
-                    <input
-                      type="checkbox"
-                      checked={config.autoAttachImages !== false}
-                      onChange={(e) => saveConfigNow({ ...config, autoAttachImages: e.target.checked })}
-                    />
-                    <span>展开块/条目时自动附带关联图片（推荐）</span>
-                  </label>
-                )}
-            </SmoothAccordion>
-
-            <SmoothAccordion
-              title="📥 从本机酒馆目录批量同步"
-              badge={<span className="muted-xs">同步</span>}
-            >
-                <div className="field">
-                  <label>本机酒馆 data/default-user 目录</label>
-                  <input
-                    value={config.sillyTavernDataDir || ''}
-                    onChange={(e) => setConfig({ ...config, sillyTavernDataDir: e.target.value })}
-                    placeholder="例如 C:\Tavern\SillyTavern\data\default-user"
-                  />
+                      <div className="muted-xs tabular">{r.durationMs}ms · {r.detail}</div>
+                    </div>
+                  ))}
                 </div>
-                <button className="full-btn" onClick={handleImportST} disabled={importing}>
-                  <Download size={13} /> {importing ? '同步中…' : '从酒馆目录同步世界书（保留备注）'}
-                </button>
-            </SmoothAccordion>
+              )}
 
-            <div className="muted-xs" style={{ textAlign: 'center', padding: '4px 0 8px', opacity: 0.8 }}>
-              WorldTree RP v1.2 · © 2026 Guanning0713 · MIT License
-            </div>
-          </div>
-        </aside>
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={Boolean(config.disableMainTools)}
+                  onChange={(e) => saveConfigNow({ ...config, disableMainTools: e.target.checked })}
+                />
+                <span>
+                  🛡️ 破限强兼容：不向主模型挂载 tools
+                  <span className="muted-xs">（配合子代理查树或仅蓝灯常驻）</span>
+                </span>
+              </label>
+
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={Boolean(config.streamTraceToReasoning)}
+                  onChange={(e) => setConfig({ ...config, streamTraceToReasoning: e.target.checked })}
+                />
+                <span>查树时向酒馆思考框推送 [检索] 日志</span>
+              </label>
+
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={config.enableGatewayLogs !== false}
+                  onChange={(e) => saveConfigNow({ ...config, enableGatewayLogs: e.target.checked })}
+                />
+                <span>
+                  把审计日志写入本地 <code>data/logs/</code>
+                  {config.enableGatewayLogs === false && (
+                    <strong className="text-accent"> （已关闭）</strong>
+                  )}
+                </span>
+              </label>
+
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={Boolean(config.supportsVision)}
+                  onChange={(e) => saveConfigNow({ ...config, supportsVision: e.target.checked })}
+                />
+                <span>
+                  模型支持识图（{config.supportsVision ? <strong className="text-accent">视觉模式</strong> : '纯文本：图片隐身'}）
+                </span>
+              </label>
+
+              {config.supportsVision && (
+                <label className="check-row indent text-blue">
+                  <input
+                    type="checkbox"
+                    checked={config.autoAttachImages !== false}
+                    onChange={(e) => saveConfigNow({ ...config, autoAttachImages: e.target.checked })}
+                  />
+                  <span>展开块/条目时自动附带关联图片（推荐）</span>
+                </label>
+              )}
+
+              <button className="primary full-btn" onClick={() => saveConfigNow(config)}>
+                <Save size={13} /> 保存思考与识图设置
+              </button>
+            </>
+          )}
+
+          {activeFlyout === 'sync' && (
+            <>
+              <div className="field">
+                <label>本机酒馆 data/default-user 目录</label>
+                <input
+                  value={config.sillyTavernDataDir || ''}
+                  onChange={(e) => setConfig({ ...config, sillyTavernDataDir: e.target.value })}
+                  placeholder="例如 C:\Tavern\SillyTavern\data\default-user"
+                />
+              </div>
+              <button className="primary full-btn" onClick={handleImportST} disabled={importing}>
+                <Download size={13} /> {importing ? '同步中…' : '从酒馆目录同步世界书（保留备注）'}
+              </button>
+            </>
+          )}
+        </SideFlyout>
 
         <MonitorPanel
           logs={logs}
           worldTree={worldTree}
           treeStats={treeStats}
+          config={config}
+          notify={notify}
           className={mobileTab !== 'monitor' ? 'mobile-hidden' : ''}
           onClearLogs={async () => {
             await fetch('/api/gateway/logs', { method: 'DELETE' });
@@ -725,7 +827,21 @@ export default function App() {
           notify={notify}
         />
 
-        {toast && <div className="toast">{toast}</div>}
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              key="toast"
+              className="snackbar"
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.96 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <span className="snackbar-dot" />
+              <span>{toast}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </>
   );

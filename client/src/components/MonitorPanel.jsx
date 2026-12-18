@@ -1,25 +1,163 @@
-import React from 'react';
-import { Activity, AlertTriangle, CheckCircle2, Trash2, TreePine } from 'lucide-react';
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  Copy,
+  Trash2,
+  TreePine,
+} from 'lucide-react';
 
-export default function MonitorPanel({ logs, worldTree, treeStats, onClearLogs, className = '' }) {
+function RollingNum({ value }) {
+  return (
+    <span className="rolling-num-wrap tabular">
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={String(value)}
+          initial={{ y: -8, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 8, opacity: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          style={{ display: 'inline-block' }}
+        >
+          {value}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}
+
+export default function MonitorPanel({
+  logs,
+  worldTree,
+  treeStats,
+  config,
+  onClearLogs,
+  notify,
+  className = '',
+}) {
+  const [islandExpanded, setIslandExpanded] = useState(false);
+
   const showZeroBranchWarn =
     (worldTree?.branches?.length || 0) > 0 && (treeStats?.activeBranchCount || 0) === 0;
+  const latestLog = logs[0] || null;
+  const isRunning = latestLog?.status === 'running';
+  const activeCount = treeStats?.activeBranchCount || 0;
+  const totalCount = treeStats?.branchCount || 0;
+  const blueCount = (treeStats?.pinnedNodes || 0) + (treeStats?.pinnedBlocks || 0);
+  const greenCount = treeStats?.greenLightNodes || 0;
 
   return (
     <main className={`chat-area ${className}`}>
-      <div className="chat-header">
-        <div className="row-sm">
-          <div className="icon-badge accent">
-            <Activity size={16} />
+      {/* Floating Dynamic Island Pill */}
+      <div className="island-stage">
+        <div
+          className={`dynamic-island ${isRunning ? 'is-running' : ''} ${
+            showZeroBranchWarn ? 'is-warn' : ''
+          } ${islandExpanded ? 'is-expanded' : ''}`}
+          onClick={() => setIslandExpanded((v) => !v)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setIslandExpanded((v) => !v);
+            }
+          }}
+          title="点击展开/收起灵动岛状态与快捷操作"
+        >
+          <div className="island-pill-bar">
+            <div className="island-left">
+              <span
+                className={`island-dot ${
+                  isRunning ? 'pulse' : showZeroBranchWarn ? 'warn' : 'ok'
+                }`}
+              />
+              {isRunning ? (
+                <span className="island-primary-text">
+                  正在检索 · {latestLog.toolTrace?.length || 0} 次工具
+                </span>
+              ) : showZeroBranchWarn ? (
+                <span className="island-primary-text warn">未启用世界书</span>
+              ) : (
+                <span className="island-primary-text">
+                  {config?.defaultModel || 'WorldTree 网关'}
+                </span>
+              )}
+            </div>
+
+            <div className="island-divider" />
+
+            <div className="island-metrics tabular">
+              <span title="已启用世界书枝干">🌳 <RollingNum value={`${activeCount}/${totalCount}`} /></span>
+              <span title="蓝灯常驻（条目+块）">🔵 <RollingNum value={blueCount} /></span>
+              <span title="绿灯关键词触发条目">🟢 <RollingNum value={greenCount} /></span>
+              {latestLog?.stats && (
+                <span className="island-metric-accent" title="上一轮缓存命中率">
+                  ⚡<RollingNum value={`${latestLog.stats.cacheHitRate}%`} />
+                </span>
+              )}
+            </div>
+
+            <ChevronDown size={13} className="island-chevron" />
           </div>
-          <div>
-            <div className="header-title">酒馆请求实时监控 & 防双份体检台</div>
-            <div className="muted-xs">实时追踪每一轮查树路径、缓存命中率、子代理轮数与图片交付</div>
+
+          {/* Smoothly expanding Dynamic Island body */}
+          <div className="island-expand-wrap" onClick={(e) => e.stopPropagation()}>
+            <div className="island-expand-inner">
+              <div className="island-expand-content">
+                <div className="island-sub-row">
+                  <span className="muted-xs">酒馆接入地址</span>
+                  <div className="row-xs">
+                    <code>http://127.0.0.1:3721/v1</code>
+                    <button
+                      type="button"
+                      className="ghost sm"
+                      onClick={() => {
+                        navigator.clipboard?.writeText('http://127.0.0.1:3721/v1');
+                        notify?.('已复制酒馆接入地址');
+                      }}
+                    >
+                      <Copy size={12} /> 复制
+                    </button>
+                  </div>
+                </div>
+
+                {latestLog?.stats && (
+                  <div className="island-stat-chips">
+                    <span>耗时 {(latestLog.stats.durationMs / 1000).toFixed(1)}s</span>
+                    <span>读取 {latestLog.stats.readPercent}%</span>
+                    <span>工具 {latestLog.stats.toolCalls} 次</span>
+                    {latestLog.stats.greenLightHits > 0 && (
+                      <span>🟢 绿灯 {latestLog.stats.greenLightHits}</span>
+                    )}
+                    {latestLog.stats.subAgentRounds > 0 && (
+                      <span>🤖 子代理 {latestLog.stats.subAgentRounds} 轮</span>
+                    )}
+                  </div>
+                )}
+
+                <div className="island-actions">
+                  <span className="muted-xs">
+                    共记录 {logs.length} 轮监控轨迹
+                  </span>
+                  <button
+                    type="button"
+                    className="danger sm"
+                    disabled={logs.length === 0}
+                    onClick={() => {
+                      onClearLogs();
+                      setIslandExpanded(false);
+                    }}
+                  >
+                    <Trash2 size={12} /> 清空日志
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <button className="danger sm" onClick={onClearLogs}>
-          <Trash2 size={13} /> 清空日志
-        </button>
       </div>
 
       {showZeroBranchWarn && (
@@ -32,15 +170,21 @@ export default function MonitorPanel({ logs, worldTree, treeStats, onClearLogs, 
       <div className="chat-messages">
         {logs.length === 0 ? (
           <div className="empty-monitor">
-            <div className="empty-icon">
+            <div className="empty-icon empty-breathe">
               <TreePine size={32} />
             </div>
             <h3>等待酒馆 1.18 发来第一条请求…</h3>
-            <p>
-              1. 左侧填好上游 API Base URL 与 Key，点「实测哪个参数能真正关思考」。<br />
-              2. 如想省贵模型额度，可勾选开启「🤖 子代理查树模式」。<br />
-              3. 在酒馆把 Custom Endpoint 设为 <code>http://127.0.0.1:3721/v1</code> 发一句剧情，这里会自动做防双份体检并实时展示检索轨迹。
-            </p>
+            <div className="empty-steps">
+              <p className="empty-step" style={{ animationDelay: '60ms' }}>
+                1. 左侧填好上游 API Base URL 与 Key，点「思考控制 → 实测哪个参数能真正关思考」。
+              </p>
+              <p className="empty-step" style={{ animationDelay: '150ms' }}>
+                2. 如想省贵模型额度，可点开左侧「🤖 子代理查树」开启便宜模型专职查树。
+              </p>
+              <p className="empty-step" style={{ animationDelay: '240ms' }}>
+                3. 在酒馆把 Custom Endpoint 设为 <code>http://127.0.0.1:3721/v1</code> 发一句剧情，这里会自动做防双份体检并实时展示检索轨迹。
+              </p>
+            </div>
           </div>
         ) : (
           logs.map((log) => (
@@ -74,6 +218,7 @@ export default function MonitorPanel({ logs, worldTree, treeStats, onClearLogs, 
                   <div>
                     <strong>Prompt 体检：</strong>
                     收到酒馆 {log.audit?.messageCount} 条消息（共 {log.audit?.totalChars} 字，System {log.audit?.systemChars} 字）
+                    {log.passthroughStTools > 0 && ` · 已透传酒馆 ${log.passthroughStTools} 个工具`}
                     {log.ignoredStTools > 0 && ` · 已拦截酒馆 ${log.ignoredStTools} 个冲突工具`}
                   </div>
                   {log.audit?.hasDuplicateWarning ? (
@@ -89,40 +234,43 @@ export default function MonitorPanel({ logs, worldTree, treeStats, onClearLogs, 
 
               {log.error && <div className="error-line">错误：{log.error}</div>}
 
-              {log.toolTrace && log.toolTrace.length > 0 && (
-                <div className="trace-list">
-                  {log.toolTrace.map((s, i) => (
-                    <div className="trace-step" key={i}>
-                      <div className="trace-step-head">
+              {log.toolTrace?.length > 0 && (
+                <div className="stack-xs">
+                  {log.toolTrace.map((t, idx) => (
+                    <div className="trace-card" key={idx}>
+                      <div className="row-between">
                         <span className="trace-tag">
-                          {String(s.round).startsWith('子') ? s.round : `R${s.round}`} · {s.tool}
+                          {String(t.round).startsWith('子') ? t.round : `第${t.round}轮`} · {t.tool}
                         </span>
-                        <span className="mono-args">{JSON.stringify(s.args)}</span>
+                        <span className="muted-xs">累计读取 {t.readPercent}%</span>
                       </div>
-                      <div className="trace-preview">{s.resultPreview}</div>
+                      <div className="mono-args">{JSON.stringify(t.args)}</div>
+                      {t.resultPreview && <pre className="trace-pre">{t.resultPreview}</pre>}
                     </div>
                   ))}
                 </div>
               )}
 
               {log.stats && (
-                <div className="stats-pills">
-                  <span className="pill green">
-                    缓存命中 {log.stats.cacheHitRate}% ({log.stats.cachedTokens}/{log.stats.promptTokens})
-                  </span>
+                <div className="stat-chips">
+                  <span>主模型 {log.stats.rounds} 轮</span>
                   {log.stats.subAgentRounds > 0 && (
-                    <span className="pill blue">
-                      🤖 子代理 {log.stats.subAgentRounds} 轮 · 主模型 {log.stats.rounds} 轮
-                    </span>
+                    <span className="blue">🤖 子代理 {log.stats.subAgentRounds} 轮</span>
                   )}
-                  <span className="pill">工具调用 {log.stats.toolCalls} 次</span>
-                  <span className="pill">
-                    读取仓库 {log.stats.readPercent}% ({log.stats.readChars} 字)
+                  {log.stats.greenLightHits > 0 && (
+                    <span className="accent">🟢 绿灯 {log.stats.greenLightHits}</span>
+                  )}
+                  <span>工具 {log.stats.toolCalls} 次</span>
+                  <span className="accent">
+                    读取 {log.stats.readPercent}% ({log.stats.readChars} 字)
                   </span>
-                  {(log.stats.attachedImages || 0) > 0 && (
-                    <span className="pill green">🖼️ 已发图片 {log.stats.attachedImages} 张</span>
+                  {log.stats.attachedImages > 0 && (
+                    <span className="blue">🖼️ 图 {log.stats.attachedImages} 张</span>
                   )}
-                  <span className="pill">输出 {log.stats.completionTokens} tok</span>
+                  <span className="blue">
+                    缓存 {log.stats.cacheHitRate}% ({log.stats.cachedTokens}/{log.stats.promptTokens})
+                  </span>
+                  <span>输出 {log.stats.completionTokens} tok</span>
                 </div>
               )}
             </article>

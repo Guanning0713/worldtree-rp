@@ -148,10 +148,9 @@ function applyThinkingParams(body, mode, disableJsonStr) {
 }
 
 /**
- * Inject static pinned lore + WorldTree Skill prompt as the VERY FIRST system message
- * (so prefix caching stays rock-solid even if ST's system prompt changes).
- * Also append a tiny recency reminder at the end during tool rounds so 12k-token RP presets
- * never drown out the instruction to query WorldTree before writing.
+ * Inject static pinned lore + WorldTree Skill prompt into the FIRST system message
+ * (appended at its tail so SillyTavern's primary preset ALWAYS remains at position 0,
+ * preserving preset priority & prefix caching).
  */
 function injectWorldTreeIntoMessages(incomingMessages, worldTree, supportsVision, includeSkill = true) {
   const pinnedText = getPinnedEntriesText(worldTree);
@@ -161,8 +160,38 @@ function injectWorldTreeIntoMessages(incomingMessages, worldTree, supportsVision
   const msgs = (incomingMessages || []).map((m) => ({ ...m }));
   if (!block) return msgs;
 
+  const firstSysIdx = msgs.findIndex((m) => m && m.role === 'system');
+  if (firstSysIdx >= 0) {
+    const orig = msgs[firstSysIdx].content;
+    if (typeof orig === 'string') {
+      msgs[firstSysIdx].content = orig ? `${orig}\n\n${block}` : block;
+    } else if (Array.isArray(orig)) {
+      msgs[firstSysIdx].content = [...orig, { type: 'text', text: `\n\n${block}` }];
+    } else {
+      msgs[firstSysIdx].content = block;
+    }
+    return msgs;
+  }
+
   msgs.unshift({ role: 'system', content: block });
   return msgs;
+}
+
+/**
+ * Insert a helper reminder BEFORE the last user message so it never displaces
+ * a trailing assistant prefill or end-of-prompt preset directive.
+ */
+function insertReminderBeforeLastUser(messages, reminderMsg) {
+  if (!reminderMsg) return messages;
+  const out = [...messages];
+  for (let i = out.length - 1; i >= 0; i--) {
+    if (out[i]?.role === 'user') {
+      out.splice(i, 0, reminderMsg);
+      return out;
+    }
+  }
+  out.push(reminderMsg);
+  return out;
 }
 
 /**
@@ -186,7 +215,43 @@ function buildGreenLightPromptBlock(greenLightHits) {
   ].join('\n');
 }
 
-function buildSubAgentMessages(incomingMessages, worldTree, config, greenLightHits = []) {
+function extractLongToolDescriptions(incomingStTools = []) {
+  if (!Array.isArray(incomingStTools) || incomingStTools.length === 0) return '';
+  const snippets = [];
+  for (const t of incomingStTools) {
+    const candidates = [];
+    if (typeof t?.function?.description === 'string') {
+      candidates.push(t.function.description.trim());
+    }
+    const props = t?.function?.parameters?.properties;
+    if (props && typeof props === 'object') {
+      for (const propVal of Object.values(props)) {
+        if (typeof propVal?.description === 'string') {
+          candidates.push(propVal.description.trim());
+        }
+      }
+    }
+    for (const desc of candidates) {
+      if (desc.length < 400) continue;
+      if (desc.length <= 12000) {
+        snippets.push(desc);
+      } else {
+        // Keep head (world/character framing) + generous 11k tail (covers dialogue even before long post-history preset rules)
+        snippets.push(`${desc.slice(0, 1000)}\n…(中间省略)…\n${desc.slice(-11000)}`);
+      }
+    }
+  }
+  const joined = snippets.join('\n\n---\n\n');
+  return joined.length > 13000 ? joined.slice(-13000) : joined;
+}
+
+function buildSubAgentMessages(
+  incomingMessages,
+  worldTree,
+  config,
+  greenLightHits = [],
+  incomingStTools = []
+) {
   const list = Array.isArray(incomingMessages) ? incomingMessages : [];
   const historyLimit = Math.max(2, Number(config.subAgentHistoryTurns) || 6);
   const supportsVisionForMain = Boolean(config.supportsVision);
@@ -199,13 +264,16 @@ function buildSubAgentMessages(incomingMessages, worldTree, config, greenLightHi
     .trim()
     .slice(0, 800);
 
-  // Extract recent dialogue turns
-  const recentChat = list
-    .filter((m) => m?.role === 'user' || m?.role === 'assistant')
-    .slice(-historyLimit)
-    .map((m) => {
+  // Also extract plot/context wrapped inside long ST tool descriptions (e.g. tool-wrapped presets)
+  const toolDescContext = extractLongToolDescriptions(incomingStTools);
+
+  // Extract recent dialogue turns (allow longer last user message so plot details aren't clipped)
+  const rawRecent = list.filter((m) => m?.role === 'user' || m?.role === 'assistant').slice(-historyLimit);
+  const recentChat = rawRecent
+    .map((m, idx) => {
       const txt = extractTextFromContent(m.content).trim();
-      const clipped = txt.length > 1200 ? `${txt.slice(0, 1200)}…` : txt;
+      const cap = idx === rawRecent.length - 1 ? 4000 : 1600;
+      const clipped = txt.length > cap ? `${txt.slice(0, cap)}…` : txt;
       return { role: m.role, content: clipped };
     })
     .filter((m) => m.content);
@@ -224,6 +292,9 @@ function buildSubAgentMessages(incomingMessages, worldTree, config, greenLightHi
     '5. 当所有必要设定块都已读取完毕后，直接回复一句 "DONE" 即可结束检索。',
     '',
     sysText ? `=== 当前角色与基础背景节选 ===\n${sysText}\n=== 结束 ===\n` : '',
+    toolDescContext
+      ? `=== 酒馆工具壳中封装的剧情与设定上下文（重点提取其中涉及的人物/地点/物品/势力去查树） ===\n${toolDescContext}\n=== 结束 ===\n`
+      : '',
     greenLightBlock ? `${greenLightBlock}\n` : '',
     skillPrompt,
   ]
@@ -298,19 +369,21 @@ function buildRecencyReminder(worldTree, supportsVision, greenLightHits = []) {
   const names = getActiveBranches(worldTree).map((b) => b.name).join('、');
   if (!names) return null;
   const imgHint = supportsVision
-    ? '，若条目附带相关图片（立绘/三视图/服饰/场景/地图/物品等）请同步用 "枝干/条目@img:图片名" 按需查看后再动笔'
+    ? '；若条目附带相关图片，也可同步用 "枝干/条目@img:图片名" 按需查看'
     : '';
   const glBlock = buildGreenLightPromptBlock(greenLightHits);
   return {
     role: 'system',
     content: [
       glBlock,
-      `[系统硬性指令·禁止偷懒] 动笔写正文前，必须检查本轮剧情涉及的所有地名、人物、物品、势力（当前世界树枝干：${names}）。只要剧情会前往、互动或描写该对象：第1步先调 search_tree（查不到调 browse_tree）看短概括；第2步调 read_nodes(["枝干/条目"]) 看长概括（文字块目录）；第3步必须再调 read_nodes(["枝干/条目#块名"]) 读取相关文字块原文${imgHint}！严禁只看概括就凭空编造！`,
+      `[世界树参考提示] 若本轮剧情涉及地名、人物、物品或势力（可用枝干：${names}），建议先用 search_tree / browse_tree 查短概括，再用 read_nodes(["枝干/条目"]) 看分块目录，最后按需 read_nodes(["枝干/条目#块名"]) 读取相关文字块原文${imgHint}后再动笔。`,
     ]
       .filter(Boolean)
       .join('\n\n'),
   };
 }
+
+const WORLDTREE_TOOL_NAMES = new Set(['search_tree', 'browse_tree', 'read_nodes']);
 
 /**
  * Stream one upstream OpenAI-compatible Chat Completion call.
@@ -323,17 +396,27 @@ async function callUpstreamStreaming({
   onDeltaContent,
   onDeltaReasoning,
   onToolCallStart,
+  onDeltaToolCalls,
 }) {
   const endpoint = `${apiBaseUrl.replace(/\/+$/, '')}/chat/completions`;
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify(body),
-    signal,
-  });
+  const timeoutSignal = AbortSignal.timeout(120000);
+  const combinedSignal = signal && AbortSignal.any ? AbortSignal.any([signal, timeoutSignal]) : signal || timeoutSignal;
+  let res;
+  try {
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: combinedSignal,
+    });
+  } catch (err) {
+    const causeDetail = err?.cause?.code || err?.cause?.message || '';
+    const extra = causeDetail ? ` (${causeDetail})` : '';
+    throw new Error(`${err?.message || 'fetch failed'}${extra}`);
+  }
 
   if (!res.ok) {
     const errText = await res.text();
@@ -401,6 +484,7 @@ async function callUpstreamStreaming({
           if (tc.function?.name) entry.function.name += tc.function.name;
           if (tc.function?.arguments) entry.function.arguments += tc.function.arguments;
         }
+        onDeltaToolCalls?.(delta.tool_calls, toolCallsMap);
       }
     }
   }
@@ -443,8 +527,12 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
     });
   }
 
-  // Pitfall A: Strip any tools/tool_choice sent by SillyTavern to prevent tool conflict!
-  const ignoredStTools = Array.isArray(incoming.tools) ? incoming.tools.length : 0;
+  // Preserve SillyTavern's own tools (e.g., tool-wrapped presets / MVU tools) for seamless passthrough
+  const incomingStTools = Array.isArray(incoming.tools)
+    ? incoming.tools.filter((t) => !WORLDTREE_TOOL_NAMES.has(t?.function?.name))
+    : [];
+  const ignoredStTools = 0;
+  const passthroughStTools = incomingStTools.length;
 
   // Pitfall B: Audit incoming prompt for duplicate World Info from ST's 3 layers
   const audit = auditIncomingPrompt(incoming.messages, worldTree);
@@ -459,9 +547,14 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
   const activeBranches = getActiveBranches(worldTree);
 
   // Gateway-side Green Light scan (keyword trigger -> sub-agent / AI judgment)
+  // Also include tail of long ST tool descriptions so Green Light works with tool-wrapped presets
+  const toolDescTailForGreenLight = extractLongToolDescriptions(incomingStTools).slice(-2000);
+  const messagesForGreenLight = toolDescTailForGreenLight
+    ? [...(incoming.messages || []), { role: 'user', content: toolDescTailForGreenLight }]
+    : incoming.messages;
   const greenLightHits =
     config.greenLightEnabled !== false && activeBranches.length > 0
-      ? scanGreenLightEntries(incoming.messages, worldTree, {
+      ? scanGreenLightEntries(messagesForGreenLight, worldTree, {
           scanDepth: config.greenLightScanDepth,
           scanScope: config.greenLightScanScope,
           maxHits: config.greenLightMaxHits,
@@ -478,7 +571,8 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
     ? Math.min(2, Math.max(1, Number(config.mainMaxRoundsAfterSubAgent) || 1))
     : Math.max(1, Number(config.maxToolRounds) || 8);
 
-  const mainNeedsTools = activeBranches.length > 0 && (!useSubAgent || mainMaxRounds >= 2);
+  const mainNeedsTools =
+    !config.disableMainTools && activeBranches.length > 0 && (!useSubAgent || mainMaxRounds >= 2);
   const tools = mainNeedsTools ? getWorldTreeTools(supportsVision) : [];
   let workingMessages = injectWorldTreeIntoMessages(
     incoming.messages,
@@ -492,6 +586,7 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
   const roundUsages = [];
   let subAgentRounds = 0;
   let finalContent = '';
+  let finalToolCalls = [];
   let finalFinishReason = 'stop';
   let heartbeatTimer = null;
   let emittedTraceSeparator = false;
@@ -514,6 +609,7 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
     model: modelToUse,
     status: 'running',
     ignoredStTools,
+    passthroughStTools,
     audit,
     toolTrace,
     stats: null,
@@ -550,7 +646,13 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
     if (useSubAgent) {
       const subMaxRounds = Math.min(10, Math.max(1, Number(config.subAgentMaxRounds) || 6));
       const subTools = getWorldTreeTools(supportsVision);
-      const subMessages = buildSubAgentMessages(incoming.messages, worldTree, config, greenLightHits);
+      const subMessages = buildSubAgentMessages(
+        incoming.messages,
+        worldTree,
+        config,
+        greenLightHits,
+        incomingStTools
+      );
       const retrievedItems = [];
       const seenLoreKeys = new Set();
       const subCollectedImages = [];
@@ -670,23 +772,41 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
     // ============================================================
     // Phase 1: Main Model Generation (1 call direct, or up to 2 for gap-fill)
     // ============================================================
+    // If SillyTavern sent a trailing assistant prefill and we will run tool rounds,
+    // stash it during tool rounds (some upstreams reject tools + trailing assistant)
+    // and restore it untouched on the final non-tool generation round.
+    let trailingAssistantPrefill = null;
+    if (
+      tools.length > 0 &&
+      mainMaxRounds > 1 &&
+      workingMessages.length > 0 &&
+      workingMessages[workingMessages.length - 1]?.role === 'assistant' &&
+      !workingMessages[workingMessages.length - 1]?.tool_calls
+    ) {
+      trailingAssistantPrefill = workingMessages.pop();
+    }
+
     for (let round = 1; round <= mainMaxRounds; round++) {
       if (clientAborted) break;
       const isLastAllowedRound = round === mainMaxRounds;
       const enableToolsThisRound = tools.length > 0 && !isLastAllowedRound;
 
-      // Append tiny recency reminder ONLY on round 1 when tools are available
-      // (Placed at the very end so the 12k-token prefix cache stays 100% intact!)
+      // Insert soft reminder BEFORE the last user message on round 1 when tools are available
+      // (never placed after trailing assistant prefill / end-of-prompt directives)
       let messagesForThisRound = workingMessages;
       if (round === 1 && enableToolsThisRound) {
         const reminder = useSubAgent
           ? {
               role: 'system',
               content:
-                '[系统提醒] 子代理已为你检索并交付了部分设定（见用户消息末尾的 <worldtree_retrieved_lore>）。若资料已够用，请直接输出完整正文；若发现遗漏了关键设定，可再调 1 次工具补查。',
+                '[世界树参考提示] 子代理已将部分设定放入用户消息末尾的 <worldtree_retrieved_lore>。若资料够用可直接写正文；若遗漏关键设定可再调 1 次工具补查。',
             }
           : buildRecencyReminder(worldTree, supportsVision, greenLightHits);
-        if (reminder) messagesForThisRound = [...workingMessages, reminder];
+        if (reminder) messagesForThisRound = insertReminderBeforeLastUser(workingMessages, reminder);
+      }
+
+      if (!enableToolsThisRound && trailingAssistantPrefill) {
+        messagesForThisRound = [...messagesForThisRound, trailingAssistantPrefill];
       }
 
       // Build clean upstream body (Pitfall A & Pitfall ④)
@@ -697,17 +817,35 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
         stream_options: { include_usage: true },
       };
 
-      // Copy safe sampling parameters from SillyTavern (omit `stop` on tool-enabled rounds)
-      const safeKeys = enableToolsThisRound
-        ? ['temperature', 'top_p', 'frequency_penalty', 'presence_penalty']
-        : ['temperature', 'top_p', 'frequency_penalty', 'presence_penalty', 'stop'];
+      // Copy full SillyTavern sampling parameters (omit `stop` on tool-enabled rounds)
+      const baseSamplingKeys = [
+        'temperature',
+        'top_p',
+        'top_k',
+        'top_a',
+        'min_p',
+        'typical_p',
+        'tfs',
+        'frequency_penalty',
+        'presence_penalty',
+        'repetition_penalty',
+        'repetition_penalty_range',
+        'seed',
+      ];
+      const safeKeys = enableToolsThisRound ? baseSamplingKeys : [...baseSamplingKeys, 'stop'];
       for (const key of safeKeys) {
         if (incoming[key] !== undefined) upstreamBody[key] = incoming[key];
       }
 
       if (enableToolsThisRound) {
-        upstreamBody.tools = tools;
+        upstreamBody.tools = incomingStTools.length > 0 ? [...tools, ...incomingStTools] : tools;
         upstreamBody.tool_choice = 'auto';
+      } else if (incomingStTools.length > 0) {
+        upstreamBody.tools = incoming.tools;
+        if (incoming.tool_choice !== undefined) upstreamBody.tool_choice = incoming.tool_choice;
+        if (incoming.parallel_tool_calls !== undefined) {
+          upstreamBody.parallel_tool_calls = incoming.parallel_tool_calls;
+        }
       }
 
       const effectiveThinkingMode =
@@ -721,21 +859,50 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
 
       applyThinkingParams(upstreamBody, effectiveThinkingMode, config.disableThinkingParamsJson);
 
-      // First-token hold buffer: prevent leaking "让我查一下" before tool_calls arrive
+      // First-token hold buffer: prevent leaking "让我查一下" before WorldTree tool_calls arrive,
+      // while transparently streaming SillyTavern's own tool_calls (e.g. tool-wrapped presets / MVU)
       let toolCallSeen = false;
+      let toolRoute = enableToolsThisRound ? 'unknown' : 'passthrough'; // 'unknown' | 'worldtree' | 'passthrough'
+      let pendingToolCallDeltas = [];
       let contentBuffer = '';
       let flushedContent = false;
       const HOLD_THRESHOLD = 40;
 
-      const flushBufferToClient = () => {
-        if (!isStream || res.writableEnded || toolCallSeen || !contentBuffer) return;
+      const writeSeparatorIfNeeded = () => {
         if (toolTrace.length > 0 && !emittedTraceSeparator && config.streamTraceToReasoning) {
           emittedTraceSeparator = true;
           res.write(makeSseChunk(reqId, modelToUse, { reasoning_content: '\n---\n' }));
         }
+      };
+
+      const flushBufferToClient = () => {
+        if (!isStream || res.writableEnded || (toolCallSeen && toolRoute !== 'passthrough') || !contentBuffer) return;
+        writeSeparatorIfNeeded();
         res.write(makeSseChunk(reqId, modelToUse, { content: contentBuffer }));
         contentBuffer = '';
         flushedContent = true;
+      };
+
+      const flushPassthroughToolDeltas = () => {
+        if (!isStream || res.writableEnded || pendingToolCallDeltas.length === 0) return;
+        writeSeparatorIfNeeded();
+        if (contentBuffer) {
+          res.write(makeSseChunk(reqId, modelToUse, { content: contentBuffer }));
+          contentBuffer = '';
+          flushedContent = true;
+        }
+        for (const dtc of pendingToolCallDeltas) {
+          res.write(makeSseChunk(reqId, modelToUse, { tool_calls: dtc }));
+        }
+        pendingToolCallDeltas = [];
+      };
+
+      const isPossibleWorldTreeToolPrefix = (name) => {
+        if (!name) return true;
+        for (const wt of WORLDTREE_TOOL_NAMES) {
+          if (wt.startsWith(name)) return true;
+        }
+        return false;
       };
 
       const roundResult = await callUpstreamStreaming({
@@ -745,25 +912,44 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
         signal: abortController.signal,
         onToolCallStart: () => {
           toolCallSeen = true;
-          contentBuffer = ''; // Drop any buffered filler text on tool rounds
+          if (toolRoute === 'worldtree') {
+            contentBuffer = '';
+          }
+        },
+        onDeltaToolCalls: (deltaToolCalls, tcMap) => {
+          if (!isStream || res.writableEnded) return;
+          if (toolRoute === 'passthrough') {
+            writeSeparatorIfNeeded();
+            res.write(makeSseChunk(reqId, modelToUse, { tool_calls: deltaToolCalls }));
+            return;
+          }
+          if (toolRoute === 'worldtree') return;
+
+          pendingToolCallDeltas.push(deltaToolCalls);
+          const firstEntry = tcMap.get(0) || Array.from(tcMap.values())[0];
+          const firstName = firstEntry?.function?.name || '';
+          const hasArgs = Boolean(firstEntry?.function?.arguments);
+
+          if (WORLDTREE_TOOL_NAMES.has(firstName)) {
+            toolRoute = 'worldtree';
+            pendingToolCallDeltas = [];
+            contentBuffer = '';
+          } else if (firstName && (!isPossibleWorldTreeToolPrefix(firstName) || hasArgs)) {
+            toolRoute = 'passthrough';
+            flushPassthroughToolDeltas();
+          }
         },
         onDeltaReasoning: (delta) => {
           if (isStream && !res.writableEnded) {
-            if (toolTrace.length > 0 && !emittedTraceSeparator && config.streamTraceToReasoning) {
-              emittedTraceSeparator = true;
-              res.write(makeSseChunk(reqId, modelToUse, { reasoning_content: '\n---\n' }));
-            }
+            writeSeparatorIfNeeded();
             res.write(makeSseChunk(reqId, modelToUse, { reasoning_content: delta }));
           }
         },
         onDeltaContent: (delta) => {
-          // Pitfall ⑤: Stream final text 100% verbatim once confirmed not a tool round
-          if (!isStream || res.writableEnded || toolCallSeen) return;
+          // Pitfall ⑤: Stream final text 100% verbatim once confirmed not a WorldTree tool round
+          if (!isStream || res.writableEnded || (toolCallSeen && toolRoute !== 'passthrough')) return;
           if (!enableToolsThisRound || flushedContent) {
-            if (toolTrace.length > 0 && !emittedTraceSeparator && config.streamTraceToReasoning) {
-              emittedTraceSeparator = true;
-              res.write(makeSseChunk(reqId, modelToUse, { reasoning_content: '\n---\n' }));
-            }
+            writeSeparatorIfNeeded();
             res.write(makeSseChunk(reqId, modelToUse, { content: delta }));
           } else {
             contentBuffer += delta;
@@ -774,9 +960,17 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
         },
       });
 
-      // If the round finished with NO tool calls, flush any short remaining buffered text (< 40 chars)
-      if (roundResult.toolCalls.length === 0) {
-        flushBufferToClient();
+      const wtToolCalls = roundResult.toolCalls.filter((tc) => WORLDTREE_TOOL_NAMES.has(tc.function.name));
+      const stToolCalls = roundResult.toolCalls.filter((tc) => !WORLDTREE_TOOL_NAMES.has(tc.function.name));
+
+      // If the round finished with NO WorldTree tool calls, flush any buffered text / ST tool calls
+      if (wtToolCalls.length === 0) {
+        if (stToolCalls.length > 0) {
+          toolRoute = 'passthrough';
+          flushPassthroughToolDeltas();
+        } else {
+          flushBufferToClient();
+        }
       }
 
       if (roundResult.usage) {
@@ -793,16 +987,16 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
         });
       }
 
-      if (roundResult.toolCalls.length > 0 && !isLastAllowedRound) {
+      if (wtToolCalls.length > 0 && !isLastAllowedRound) {
         workingMessages.push({
           role: 'assistant',
           content: roundResult.content || null,
-          tool_calls: roundResult.toolCalls,
+          tool_calls: wtToolCalls,
         });
 
         const pendingImages = [];
 
-        for (const tc of roundResult.toolCalls) {
+        for (const tc of wtToolCalls) {
           let parsedArgs = {};
           try {
             parsedArgs = JSON.parse(tc.function.arguments || '{}');
@@ -859,7 +1053,8 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
 
       // Done!
       finalContent = roundResult.content;
-      finalFinishReason = roundResult.finishReason || 'stop';
+      finalToolCalls = stToolCalls;
+      finalFinishReason = roundResult.finishReason || (stToolCalls.length > 0 ? 'tool_calls' : 'stop');
       break;
     }
 
@@ -892,6 +1087,11 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
       res.write('data: [DONE]\n\n');
       res.end();
     } else {
+      const assistantMessage = {
+        role: 'assistant',
+        content: finalContent || (finalToolCalls.length > 0 ? null : ''),
+      };
+      if (finalToolCalls.length > 0) assistantMessage.tool_calls = finalToolCalls;
       res.json({
         id: reqId,
         object: 'chat.completion',
@@ -900,7 +1100,7 @@ export async function handleGatewayChatCompletions(req, res, { config, worldTree
         choices: [
           {
             index: 0,
-            message: { role: 'assistant', content: finalContent },
+            message: assistantMessage,
             finish_reason: finalFinishReason,
           },
         ],
@@ -977,6 +1177,7 @@ export async function testThinkingParams(config, testModel) {
           stream: false,
           ...c.params,
         }),
+        signal: AbortSignal.timeout(30000),
       });
       const text = await res.text();
       if (!res.ok) {

@@ -3,7 +3,8 @@ import { Palette } from 'lucide-react';
 
 const THEMES = [
   { id: 'linear', icon: '🎨', name: '翡翠暗色', desc: '纯净零动效' },
-  { id: 'spring', icon: '🌿', name: '春日竹溪', desc: '翠竹清绿 · 落叶拂风' },
+  { id: 'spring', icon: '🌿', name: '春日竹溪', desc: '明快草木绿 · 落叶拂风' },
+  { id: 'sakura', icon: '🌸', name: '白樱轻雪', desc: '素白淡樱 · 花瓣旋舞' },
   { id: 'frost', icon: '❄️', name: '霜雪极夜', desc: '冰晶卡片 · 动态积雪抖雪' },
   { id: 'rain', icon: '🌧️', name: '磨砂雨夜', desc: '熏黑玻璃 · 疾雨溅水花' },
   { id: 'forge', icon: '🏗️', name: '极简工业风', desc: '清水水泥灰 · 原木黑铁' },
@@ -68,7 +69,9 @@ export default function ThemePopover({
         ? '🌧️ 雨量密度'
         : theme === 'spring'
           ? '🍃 落叶密度'
-          : '💡 微尘数量';
+          : theme === 'sakura'
+            ? '🌸 花瓣密度'
+            : '💡 微尘数量';
   const speedLabel =
     theme === 'frost'
       ? '🌬️ 飘落速度'
@@ -76,7 +79,9 @@ export default function ThemePopover({
         ? '⚡ 疾雨速度'
         : theme === 'spring'
           ? '🍃 微风速度'
-          : '✨ 漂浮速度';
+          : theme === 'sakura'
+            ? '🌬️ 拂风速度'
+            : '✨ 漂浮速度';
 
   const densityPct = ((density - 0.2) / (2.2 - 0.2)) * 100;
   const speedPct = ((speed - 0.3) / (2.2 - 0.3)) * 100;

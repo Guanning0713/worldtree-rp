@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 const RAIN_TARGET_SELECTOR =
-  '.branch-card, .log-card, .connect-card, .config-section, .config-accordion, .block-card, .drawer, .empty-monitor';
+  '.branch-card, .log-card, .connect-card, .config-section, .config-accordion, .flyout-trigger, .block-card, .drawer, .empty-monitor';
 
 export default function RainOverlay({ density = 1, speed = 1, effectRef = null }) {
   const canvasRef = useRef(null);

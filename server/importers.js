@@ -11,6 +11,22 @@ import {
 } from './storage.js';
 import { splitEntryIntoBlocks } from './blockSplitter.js';
 import { createTreeBackup } from './splitManager.js';
+import { normalizeStrictKey } from './worldTree.js';
+
+function toChineseNumeral(num) {
+  const digits = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  if (num <= 9) return digits[num] || String(num);
+  if (num < 20) return num === 10 ? '十' : `十${digits[num % 10]}`;
+  if (num < 100) {
+    const tens = Math.floor(num / 10);
+    const ones = num % 10;
+    return `${digits[tens]}十${ones ? digits[ones] : ''}`;
+  }
+  return String(num)
+    .split('')
+    .map((d) => digits[Number(d)] || d)
+    .join('');
+}
 
 /**
  * Parse PNG tEXt chunks to extract SillyTavern Character Card V2 / V3 JSON.
@@ -128,6 +144,7 @@ export function parseWorldInfoToBranch(raw, filename = 'world.json') {
   const entriesObj = raw.entries && typeof raw.entries === 'object' ? raw.entries : {};
   const entriesList = Array.isArray(entriesObj) ? entriesObj : Object.values(entriesObj);
 
+  const seenNormNames = new Map();
   const nodes = entriesList
     .filter((e) => e && !e.disable && String(e.content || '').trim().length > 0)
     .map((e, idx) => {
@@ -135,8 +152,13 @@ export function parseWorldInfoToBranch(raw, filename = 'world.json') {
       const secondaryKeys = Array.isArray(e.keysecondary)
         ? e.keysecondary.map((k) => String(k).trim()).filter(Boolean)
         : [];
-      const name = String(e.comment || primaryKeys[0] || `条目_${idx + 1}`).trim();
-      const aliases = Array.from(new Set([...primaryKeys, ...secondaryKeys].filter((k) => k !== name)));
+      const rawName = String(e.comment || primaryKeys[0] || `条目_${idx + 1}`).trim();
+      const baseNorm = normalizeStrictKey(rawName) || rawName;
+      const count = (seenNormNames.get(baseNorm) || 0) + 1;
+      seenNormNames.set(baseNorm, count);
+      // Use Chinese numerals so normalizeStrictKey (which strips Arabic digits) keeps duplicate names distinct
+      const name = count === 1 ? rawName : `${rawName}（${toChineseNumeral(count)}）`;
+      const aliases = Array.from(new Set([...primaryKeys, ...secondaryKeys].filter((k) => k !== name && k !== rawName)));
 
       const contentStr = String(e.content || '');
       const blocks = splitEntryIntoBlocks(contentStr, e?.extensions?.lorefold?.plan || null);

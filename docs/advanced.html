@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WorldTree RP 完整进阶手册 v1.2 · 酒馆 + 世界树 Agent 全功能参考</title>
+  <title>WorldTree RP 完整进阶手册 v1.3 · 酒馆 + 世界树 Agent 全功能参考</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = { darkMode: 'class' };
@@ -45,7 +45,7 @@
           🌳
         </div>
         <div>
-          <h1 class="text-base sm:text-lg font-bold text-gray-900 dark:text-white leading-tight">WorldTree RP v1.2</h1>
+          <h1 class="text-base sm:text-lg font-bold text-gray-900 dark:text-white leading-tight">WorldTree RP v1.3</h1>
           <p class="text-xs text-gray-500 dark:text-gray-400">完整功能说明与老手进阶参考手册</p>
         </div>
       </div>
@@ -69,7 +69,7 @@
           onclick="openModal()"
           class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium shadow-sm transition"
         >
-          v1.2 说明
+          v1.3 说明
         </button>
       </div>
     </div>
@@ -81,9 +81,9 @@
     <!-- Hero Banner -->
     <section class="mb-12 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-6 sm:p-10 text-white shadow-xl">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-xs font-semibold mb-4">
-        <span>✨ 最新版 v1.2</span>
+        <span>✨ 最新版 v1.3</span>
         <span>·</span>
-        <span>AI 自主 Agent 工具调用 + 蓝/绿灯 + 5 套主题</span>
+        <span>AI 自主 Agent 工具调用 + 蓝/绿灯 + 6 套主题 & 灵动岛</span>
       </div>
       <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight mb-3">
         告别百万字世界书全量轰炸，让 AI 自己「按需翻树」
@@ -103,7 +103,7 @@
     <!-- Highlights Grid -->
     <section class="mb-14 rounded-2xl bg-gradient-to-br from-teal-50 to-cyan-50 dark:from-teal-900/20 dark:to-cyan-900/20 border border-teal-200 dark:border-teal-800/50 p-6">
       <div class="flex items-center justify-between flex-wrap gap-2 mb-5">
-        <h3 class="text-lg font-bold text-teal-900 dark:text-teal-200">🚀 v1.2 核心亮点 · 完整功能总览</h3>
+        <h3 class="text-lg font-bold text-teal-900 dark:text-teal-200">🚀 v1.3 核心亮点 · 完整功能总览</h3>
         <span class="text-xs px-2.5 py-1 rounded-full bg-teal-600 text-white font-semibold">要求上游模型支持 Function Calling</span>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -120,10 +120,10 @@
         <div class="step-card bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-100 dark:border-gray-700 shadow-sm">
           <div class="flex items-center gap-2.5 mb-2">
             <span class="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">2</span>
-            <h4 class="font-bold text-sm text-gray-900 dark:text-white">子代理查树 · 省 75% 额度</h4>
+            <h4 class="font-bold text-sm text-gray-900 dark:text-white">子代理查树 & 破限/工具壳全兼容</h4>
           </div>
           <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            可用便宜模型（如 DeepSeek）跑 3~4 轮查全设定，贵模型（如 Gemini/Claude）永远只调 <strong>1 次</strong> 直接出正文，还能选 2 次查漏补缺。
+            便宜模型查全设定，贵模型永远只调 <strong>1 次</strong> 直接出正文；不抢占首条预设、保护末尾 <code>assistant</code> 预填与全量采样参数，无缝透传酒馆原生 <code>tools</code>（工具壳类破限预设 / MVU）。
           </p>
         </div>
 
@@ -437,10 +437,10 @@
         </div>
 
         <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-2">
-          <h4 class="font-bold text-sm">🎨 5 套主题（含 4 套动态特效）+ 独立「密度 / 速度」调节器</h4>
+          <h4 class="font-bold text-sm">🎨 6 套主题（含 5 套动态特效）+ 独立「密度 / 速度」调节器</h4>
           <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-            • 点击左上角 <strong>「🎨 主题」</strong> 弹出浮层，支持切换：<strong>翡翠暗色（零动效）</strong>、<strong>🌿 春日竹溪（明亮浅绿）</strong>、<strong>❄️ 霜雪极夜（冰晶卡片+真实落雪堆积与抖雪）</strong>、<strong>🌧️ 磨砂雨夜（满帧疾雨溅水花）</strong>、<strong>🏗️ 极简工业风（水泥灰+原木黑铁）</strong>。<br />
-            • 动态主题支持分别实时调节<strong>密度</strong>与<strong>速度</strong>，全程满帧零卡顿，并配有全站丝滑折叠展开动效。
+            • 点击左上角 <strong>「🎨 主题」</strong> 弹出浮层，支持切换：<strong>翡翠暗色（零动效）</strong>、<strong>🌿 春日竹溪（柔光莫兰迪浅绿）</strong>、<strong>🌸 白樱轻雪（素白淡樱花瓣）</strong>、<strong>❄️ 霜雪极夜（冰晶卡片+真实落雪堆积与抖雪）</strong>、<strong>🌧️ 磨砂雨夜（满帧疾雨溅水花）</strong>、<strong>🏗️ 极简工业风（水泥灰+原木黑铁）</strong>。<br />
+            • 动态主题支持分别实时调节<strong>密度</strong>与<strong>速度</strong>，全程满帧零卡顿，并配有悬浮空间布局、顶部灵动岛与双向毛玻璃侧滑面板。
           </p>
         </div>
       </div>
@@ -625,7 +625,7 @@ pkill -f "node server/index.js"</pre>
           </div>
           <div>
             <p class="font-bold text-sm text-gray-900 dark:text-white">Q8：怎么切换控制台皮肤？</p>
-            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1">控制台左上角「保存」按钮旁边自带 4 套一键换肤（翡翠暗色 / 羊皮金墨 / 冰蓝星轨 / 晨雾宣纸浅色），自动记忆你的选择。</p>
+            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1">控制台左上角「🎨 主题」按钮自带 6 套一键换肤（翡翠暗色 / 春日竹溪 / 白樱轻雪 / 霜雪极夜 / 磨砂雨夜 / 极简工业风），还能单独调节特效密度与速度，自动记忆你的选择。</p>
           </div>
         </div>
       </div>
@@ -659,7 +659,7 @@ pkill -f "node server/index.js"</pre>
             <li>新增「🤖 子代理查树模式」，便宜模型查全设定 + 主模型 1~2 次写正文</li>
             <li>新增块级与条目级按需看图（5MB 限额 / 1280px 压缩 / 视觉自动带图）</li>
             <li>底层升级为按枝干分文件原子存储，彻底告别大文件全量写卡顿</li>
-            <li>内置 4 套高级换肤主题 + 酒馆实时状态栏桥梁插件 + 多端安全口令防线</li>
+            <li>内置 6 套高级换肤主题 + 灵动岛与双向毛玻璃侧滑面板 + 酒馆实时状态栏桥梁插件 + 多端安全口令防线</li>
           </ul>
         </div>
       </div>

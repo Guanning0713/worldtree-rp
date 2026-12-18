@@ -60,12 +60,15 @@ const DEFAULT_CONFIG = {
   greenLightMaxHits: 12,
   includeSiblingBlockSummaries: true,
 
-  // Multi-device LAN & security
-  allowLan: true,
+  // Multi-device LAN & security (default localhost-only; user can opt in to LAN in UI)
+  allowLan: false,
   accessToken: '',
 
   // Stream UX inside SillyTavern
   streamTraceToReasoning: true,
+
+  // Preset / Prefill compatibility: never attach tools to the main model
+  disableMainTools: false,
 };
 
 export const DEFAULT_SKILL_PROMPT = `你挂载了一个名为「世界树」的分层知识仓库（Skill），采用「短概括 → 长概括（分块与图片目录）→ 精准取块/看图」三级按需检索机制。
@@ -93,7 +96,19 @@ export function writeJson(filePath, data) {
 }
 
 export function getConfig() {
-  return { ...DEFAULT_CONFIG, ...readJson(CONFIG_FILE, {}) };
+  if (!fs.existsSync(CONFIG_FILE)) return { ...DEFAULT_CONFIG };
+  try {
+    const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'));
+    return { ...DEFAULT_CONFIG, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+  } catch (err) {
+    const corruptCopy = `${CONFIG_FILE}.corrupt.${Date.now()}.bak`;
+    try {
+      fs.copyFileSync(CONFIG_FILE, corruptCopy);
+    } catch {
+      // ignore
+    }
+    throw new Error(`config.json 解析失败，已保留原文件并备份至 ${corruptCopy}，拒绝静默覆盖：${err.message}`);
+  }
 }
 
 export function saveConfig(partial) {

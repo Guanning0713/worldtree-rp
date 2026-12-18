@@ -296,9 +296,9 @@ termux-wake-lock</pre>
         </div>
 
         <div class="bg-white dark:bg-[#151a24] rounded-2xl p-5 border border-gray-200 dark:border-white/10 space-y-2">
-          <div class="text-base font-bold text-gray-900 dark:text-white">🖼️ 角色配图看图 + 🎨 5 套主题（4 套动态）</div>
+          <div class="text-base font-bold text-gray-900 dark:text-white">🖼️ 角色配图看图 + 🎨 6 套主题与灵动岛</div>
           <p class="text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-            可以给人物或单独的「外貌」块上传三视图/地图，支持看图的模型会自动看图描写；左上角点 <strong>「🎨 主题」</strong> 还能切换霜雪抖雪、磨砂雨夜、春日竹溪、极简工业风！
+            可以给人物或单独的「外貌」块上传三视图/地图，支持看图的模型会自动看图描写；左上角点 <strong>「🎨 主题」</strong> 还能切换春日竹溪、白樱轻雪、霜雪抖雪、磨砂雨夜、极简工业风，搭配双向毛玻璃侧滑面板与顶部灵动岛！
           </p>
         </div>
       </div>
@@ -306,7 +306,7 @@ termux-wake-lock</pre>
 
     <!-- 4. 最常见 4 个小问题（折叠，不占眼球） -->
     <section class="space-y-3">
-      <h3 class="text-lg font-bold text-gray-900 dark:text-white">❓ 遇到问题？看这 4 条就够了</h3>
+      <h3 class="text-lg font-bold text-gray-900 dark:text-white">❓ 遇到问题？看这 5 条就够了</h3>
 
       <details class="bg-white dark:bg-[#151a24] rounded-2xl border border-gray-200 dark:border-white/10 overflow-hidden">
         <summary class="px-5 py-4 flex items-center justify-between font-semibold text-sm hover:bg-gray-50 dark:hover:bg-white/5">
@@ -347,6 +347,15 @@ termux-wake-lock</pre>
           在电脑网页左边填一个「🔒 多端访问口令」并保存。然后手机连同一个 Wi-Fi，用浏览器打开电脑网页里显示的 <code>http://192.168.x.x:3721</code>，输一次口令就能同步管理；手机酒馆连接时，API Key 栏填这个口令即可。
         </div>
       </details>
+      <details class="bg-white dark:bg-[#151a24] rounded-2xl border border-gray-200 dark:border-white/10 overflow-hidden">
+        <summary class="px-5 py-4 flex items-center justify-between font-semibold text-sm hover:bg-gray-50 dark:hover:bg-white/5">
+          <span>5. 用了自己的破限预设（含工具壳预设 / MVU），会不会受影响？</span>
+          <span class="chev text-gray-400">▶</span>
+        </summary>
+        <div class="px-5 pb-4 pt-1 text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed border-t border-gray-100 dark:border-white/5">
+          v1.3 已做全面兼容：不抢占酒馆首条预设、完整保留末尾 <code>assistant</code> 预填与全部采样参数，并支持无缝透传酒馆原生 <code>tools</code>（如工具壳类破限预设、MVU 变量工具）。如果你用的是特别严格的预设，推荐开启左边<strong>「🤖 子代理查树」</strong>（主模型 1 轮直出）或勾选<strong>「🛡️ 破限强兼容」</strong>，体验和直连完全一致！
+        </div>
+      </details>
     </section>
 
     <!-- 5. 底部入口：老手进阶与完整功能手册 -->
@@ -354,7 +363,7 @@ termux-wake-lock</pre>
       <div class="space-y-1">
         <h3 class="text-base font-bold text-gray-900 dark:text-white">📚 想看完整功能说明、Agent 三级原理与手机排雷？</h3>
         <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-          包含蓝/绿灯与随行块机制详解、子代理两段式原理、双模式切块、5 套主题调节、局域网安全与安卓 Termux 8 大避坑对照表。
+          包含蓝/绿灯与随行块机制详解、子代理两段式原理、双模式切块、6 套主题调节、局域网安全与安卓 Termux 8 大避坑对照表。
         </p>
       </div>
       <a
@@ -369,7 +378,7 @@ termux-wake-lock</pre>
 
   <footer class="border-t border-gray-200 dark:border-white/10 py-6 mt-10">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
-      <span>🌳 WorldTree RP v1.2 · © 2026 Guanning0713 · MIT License</span>
+      <span>🌳 WorldTree RP v1.3 · © 2026 Guanning0713 · MIT License</span>
       <span>GitHub Pages 在线指南</span>
     </div>
   </footer>

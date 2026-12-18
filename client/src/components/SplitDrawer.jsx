@@ -1,5 +1,6 @@
 import React from 'react';
 import { Scissors, Sparkles, Square } from 'lucide-react';
+import CustomSelect from './CustomSelect.jsx';
 
 export default function SplitDrawer({
   branches,
@@ -30,18 +31,19 @@ export default function SplitDrawer({
 
       <div className="stack-sm">
         <div className="grid-branch-num">
-          <select
+          <CustomSelect
             value={splitBranchId}
-            disabled={splitRunning}
-            onChange={(e) => setSplitBranchId(e.target.value)}
-          >
-            <option value="">全部枝干</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                仅《{b.name}》({(b.nodes || []).length}条)
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', label: '全部枝干' },
+              ...branches.map((b) => ({
+                value: b.id,
+                label: `仅《${b.name}》(${(b.nodes || []).length}条)`,
+              })),
+            ]}
+            onChange={(val) => {
+              if (!splitRunning) setSplitBranchId(val);
+            }}
+          />
           <input
             type="number"
             min={200}
@@ -58,14 +60,16 @@ export default function SplitDrawer({
         </button>
 
         <div className="divider-top stack-xs">
-          <select
+          <CustomSelect
             value={splitAiMode}
-            disabled={splitRunning}
-            onChange={(e) => setSplitAiMode(e.target.value)}
-          >
-            <option value="anchor">模式 2A：AI 无损锚点切块（推荐 · 原文一字不改 + 自动写短概括）</option>
-            <option value="yaml_organize">模式 2B：AI 中文 YAML 重排切块（适合极乱纯散文）</option>
-          </select>
+            options={[
+              { value: 'anchor', label: '模式 2A：AI 无损锚点切块（推荐 · 原文不改）' },
+              { value: 'yaml_organize', label: '模式 2B：AI 中文 YAML 重排（适合乱散文）' },
+            ]}
+            onChange={(val) => {
+              if (!splitRunning) setSplitAiMode(val);
+            }}
+          />
 
           {!splitRunning ? (
             <button className="primary full-btn" onClick={() => onStartAiSplit()}>

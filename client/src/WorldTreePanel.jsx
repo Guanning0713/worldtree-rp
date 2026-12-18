@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   TreePine,
   ChevronRight,
-  ChevronDown,
   Plus,
   Save,
   Upload,
   Sparkles,
-  Pin,
   Wand2,
   Scissors,
   History,
@@ -16,6 +16,7 @@ import SplitDrawer from './components/SplitDrawer.jsx';
 import BackupDrawer from './components/BackupDrawer.jsx';
 import BatchSummaryDrawer from './components/BatchSummaryDrawer.jsx';
 import NodeEditor from './components/NodeEditor.jsx';
+import SideFlyout from './components/SideFlyout.jsx';
 
 export default function WorldTreePanel({
   tree,
@@ -29,8 +30,13 @@ export default function WorldTreePanel({
   const [expandedBranches, setExpandedBranches] = useState({});
   const [selectedRef, setSelectedRef] = useState(null);
   const [activeDrawer, setActiveDrawer] = useState(''); // '' | 'skill' | 'split' | 'backup' | 'batch'
+  const [rightAnchor, setRightAnchor] = useState(null);
+  const rightbarRef = useRef(null);
   const [skillDraft, setSkillDraft] = useState(tree?.skillPrompt || '');
   const [searchFilter, setSearchFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'blue' | 'green' | 'nosum'
+  const [newBranchOpen, setNewBranchOpen] = useState(false);
+  const [newBranchName, setNewBranchName] = useState('');
 
   // Batch summary state
   const [batchTargetBranchId, setBatchTargetBranchId] = useState('');
@@ -71,11 +77,39 @@ export default function WorldTreePanel({
     }
   };
 
-  const toggleDrawer = (name) => {
+  const toggleDrawer = (name, e) => {
     const next = activeDrawer === name ? '' : name;
+    setSelectedRef(null);
     setActiveDrawer(next);
+    if (next && e?.currentTarget) {
+      const btnRect = e.currentTarget.getBoundingClientRect();
+      const barRect = rightbarRef.current?.getBoundingClientRect();
+      setRightAnchor({
+        top: btnRect.top,
+        left: barRect ? barRect.left : btnRect.left,
+        height: btnRect.height,
+      });
+    }
     if (next === 'skill') setSkillDraft(tree?.skillPrompt || '');
     if (next === 'backup') loadBackups();
+  };
+
+  const openNodeFlyout = (branchId, nodeId, e) => {
+    setActiveDrawer('');
+    if (selectedRef?.branchId === branchId && selectedRef?.nodeId === nodeId) {
+      setSelectedRef(null);
+      return;
+    }
+    if (e?.currentTarget) {
+      const rowRect = e.currentTarget.getBoundingClientRect();
+      const barRect = rightbarRef.current?.getBoundingClientRect();
+      setRightAnchor({
+        top: rowRect.top,
+        left: barRect ? barRect.left : rowRect.left,
+        height: rowRect.height,
+      });
+    }
+    setSelectedRef({ branchId, nodeId });
   };
 
   const runRuleSplit = async (overrideBranchId = null, overrideNodeId = '') => {
@@ -252,8 +286,24 @@ export default function WorldTreePanel({
     }
   };
 
+  const rightFlyoutKey = selectedNode
+    ? `node:${selectedNode.id}`
+    : activeDrawer
+      ? `drawer:${activeDrawer}`
+      : '';
+
+  const rightFlyoutTitle = selectedNode
+    ? `📄 ${selectedNode.name}`
+    : activeDrawer === 'split'
+      ? '✂️ 双模式智能切块'
+      : activeDrawer === 'backup'
+        ? '⏪ 历史备份与多端导出'
+        : activeDrawer === 'batch'
+          ? '🪄 AI 批量生成一句话类比备注'
+          : '✨ Skill 规则提示词';
+
   return (
-    <aside className={`rightbar ${className}`}>
+    <aside ref={rightbarRef} className={`rightbar ${className}`}>
       <div className="panel-header">
         <div className="panel-title">
           <div className="icon-badge accent">
@@ -263,30 +313,30 @@ export default function WorldTreePanel({
         </div>
         <div className="toolbar-icons">
           <button
-            className={`ghost icon-btn ${activeDrawer === 'split' ? 'active-blue' : ''}`}
+            className={`ghost icon-btn toolbar-flyout-trigger ${activeDrawer === 'split' ? 'active-blue' : ''}`}
             title="双模式切块（本地规则 / AI 智能切块）"
-            onClick={() => toggleDrawer('split')}
+            onClick={(e) => toggleDrawer('split', e)}
           >
             <Scissors size={14} />
           </button>
           <button
-            className={`ghost icon-btn ${activeDrawer === 'backup' ? 'active-warn' : ''}`}
+            className={`ghost icon-btn toolbar-flyout-trigger ${activeDrawer === 'backup' ? 'active-warn' : ''}`}
             title="历史备份与多端导出"
-            onClick={() => toggleDrawer('backup')}
+            onClick={(e) => toggleDrawer('backup', e)}
           >
             <History size={14} />
           </button>
           <button
-            className={`ghost icon-btn ${activeDrawer === 'batch' ? 'active-accent' : ''}`}
+            className={`ghost icon-btn toolbar-flyout-trigger ${activeDrawer === 'batch' ? 'active-accent' : ''}`}
             title="一键 AI 批量生成一句话类比备注"
-            onClick={() => toggleDrawer('batch')}
+            onClick={(e) => toggleDrawer('batch', e)}
           >
             <Wand2 size={14} />
           </button>
           <button
-            className={`ghost icon-btn ${activeDrawer === 'skill' ? 'active-accent' : ''}`}
+            className={`ghost icon-btn toolbar-flyout-trigger ${activeDrawer === 'skill' ? 'active-accent' : ''}`}
             title="编辑仓库 Skill 规则提示词"
-            onClick={() => toggleDrawer('skill')}
+            onClick={(e) => toggleDrawer('skill', e)}
           >
             <Sparkles size={14} />
           </button>
@@ -306,13 +356,8 @@ export default function WorldTreePanel({
             className="ghost icon-btn"
             title="新建枝干"
             onClick={() => {
-              const name = window.prompt('请输入新枝干（大类）名称，例如：饮食与酒类');
-              if (!name || !name.trim()) return;
-              const id = `branch_${Date.now()}`;
-              updateTree((t) => {
-                t.branches.push({ id, name: name.trim(), description: '自定义世界树枝干', enabled: true, nodes: [] });
-              });
-              setExpandedBranches((prev) => ({ ...prev, [id]: true }));
+              setNewBranchName('');
+              setNewBranchOpen(true);
             }}
           >
             <Plus size={14} />
@@ -341,6 +386,23 @@ export default function WorldTreePanel({
           value={searchFilter}
           onChange={(e) => setSearchFilter(e.target.value)}
         />
+        <div className="filter-pills">
+          {[
+            { id: 'all', label: '全部' },
+            { id: 'blue', label: '🔵 蓝灯' },
+            { id: 'green', label: '🟢 绿灯' },
+            { id: 'nosum', label: '✏️ 待备注' },
+          ].map((fp) => (
+            <button
+              key={fp.id}
+              type="button"
+              className={`filter-pill ${statusFilter === fp.id ? 'active' : ''}`}
+              onClick={() => setStatusFilter(fp.id)}
+            >
+              {fp.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {branches.length > 0 && (stats?.activeBranchCount || 0) === 0 && (
@@ -349,118 +411,27 @@ export default function WorldTreePanel({
         </div>
       )}
 
-      {activeDrawer === 'split' && (
-        <SplitDrawer
-          branches={branches}
-          splitBranchId={splitBranchId}
-          setSplitBranchId={setSplitBranchId}
-          splitMinChars={splitMinChars}
-          setSplitMinChars={setSplitMinChars}
-          splitAiMode={splitAiMode}
-          setSplitAiMode={setSplitAiMode}
-          splitRunning={splitRunning}
-          splitProgress={splitProgress}
-          onRunRuleSplit={runRuleSplit}
-          onStartAiSplit={startAiSplit}
-          onAbortAiSplit={() => splitAbortRef.current?.abort()}
-          onClose={() => setActiveDrawer('')}
-        />
-      )}
-
-      {activeDrawer === 'backup' && (
-        <BackupDrawer
-          backups={backups}
-          onReloadBackups={loadBackups}
-          onReloadTree={onReloadTree}
-          notify={notify}
-          onClose={() => setActiveDrawer('')}
-        />
-      )}
-
-      {activeDrawer === 'batch' && (
-        <BatchSummaryDrawer
-          branches={branches}
-          stats={stats}
-          targetBranchId={batchTargetBranchId}
-          setTargetBranchId={setBatchTargetBranchId}
-          forceAll={batchForceAll}
-          setForceAll={setBatchForceAll}
-          running={batchRunning}
-          progress={batchProgress}
-          onStart={startBatchGenerate}
-          onAbort={() => batchAbortRef.current?.abort()}
-          onClose={() => setActiveDrawer('')}
-        />
-      )}
-
-      {activeDrawer === 'skill' && (
-        <div className="drawer drawer-accent">
-          <div className="drawer-head">
-            <span className="drawer-title accent">Skill 规则提示词（教 AI 如何使用仓库）</span>
-            <button className="ghost sm" onClick={() => setActiveDrawer('')}>收起</button>
-          </div>
-          <textarea rows={6} value={skillDraft} onChange={(e) => setSkillDraft(e.target.value)} />
-          <div className="row-end" style={{ marginTop: 8 }}>
-            <button onClick={() => setActiveDrawer('')}>取消</button>
-            <button
-              className="primary"
-              onClick={() => {
-                updateTree((t) => {
-                  t.skillPrompt = skillDraft;
-                });
-                setActiveDrawer('');
-                notify('已保存 Skill 规则提示词');
-              }}
-            >
-              <Save size={13} /> 保存
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="scroll">
-        {selectedNode ? (
-          <NodeEditor
-            node={selectedNode}
-            branchId={selectedRef.branchId}
-            splitRunning={splitRunning}
-            onBack={() => setSelectedRef(null)}
-            onChangeField={(field, val) => {
-              updateTree((t) => {
-                const b = t.branches.find((x) => x.id === selectedRef.branchId);
-                const n = b?.nodes.find((x) => x.id === selectedRef.nodeId);
-                if (n) n[field] = val;
-              });
-            }}
-            onDeleteNode={() => {
-              if (!window.confirm(`确定删除条目「${selectedNode.name}」？`)) return;
-              updateTree((t) => {
-                const b = t.branches.find((x) => x.id === selectedRef.branchId);
-                if (b) b.nodes = b.nodes.filter((x) => x.id !== selectedRef.nodeId);
-              });
-              setSelectedRef(null);
-            }}
-            onRunRuleSplit={runRuleSplit}
-            onStartAiSplit={startAiSplit}
-            notify={notify}
-          />
-        ) : (
-          branches.map((branch) => {
+        {branches.map((branch, bIdx) => {
             const q = searchFilter.trim().toLowerCase();
-            const filteredNodes = q
-              ? (branch.nodes || []).filter(
-                  (n) =>
-                    n.name.toLowerCase().includes(q) ||
-                    (n.summary || '').toLowerCase().includes(q)
-                )
-              : branch.nodes || [];
+            const filteredNodes = (branch.nodes || []).filter((n) => {
+              if (statusFilter === 'blue' && !n.pinned && !(n.blocks || []).some((b) => b.pinned)) return false;
+              if (statusFilter === 'green' && (!n.greenLight || n.pinned)) return false;
+              if (statusFilter === 'nosum' && n.summaryGenerated) return false;
+              if (!q) return true;
+              return n.name.toLowerCase().includes(q) || (n.summary || '').toLowerCase().includes(q);
+            });
 
-            if (q && filteredNodes.length === 0) return null;
-            const isOpen = Boolean(q) || Boolean(expandedBranches[branch.id]);
+            if ((q || statusFilter !== 'all') && filteredNodes.length === 0) return null;
+            const isOpen = Boolean(q) || statusFilter !== 'all' || Boolean(expandedBranches[branch.id]);
             const isEnabled = branch.enabled !== false;
 
             return (
-              <div className={`branch-card ${isEnabled ? '' : 'disabled'}`} key={branch.id}>
+              <div
+                className={`branch-card ${isEnabled ? '' : 'disabled'} ${isOpen ? 'is-open' : ''}`}
+                key={branch.id}
+                style={bIdx < 15 ? { animationDelay: `${bIdx * 20}ms` } : undefined}
+              >
                 <div
                   className="branch-head"
                   onClick={() => setExpandedBranches((p) => ({ ...p, [branch.id]: !p[branch.id] }))}
@@ -479,9 +450,9 @@ export default function WorldTreePanel({
                         })
                       }
                     />
-                    {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    <ChevronRight size={14} className="branch-chevron" />
                     <span className="branch-name">{branch.name}</span>
-                    <span className="muted-xs">({filteredNodes.length})</span>
+                    <span className="muted-xs tabular">({filteredNodes.length})</span>
                   </div>
                   <button
                     className="ghost sm"
@@ -521,11 +492,12 @@ export default function WorldTreePanel({
                     const imgTotal =
                       (node.images?.length || 0) +
                       (node.blocks || []).reduce((s, b) => s + (b.images?.length || 0), 0);
+                    const isSelected = selectedRef?.branchId === branch.id && selectedRef?.nodeId === node.id;
                     return (
                       <div
                         key={node.id}
-                        className="node-row"
-                        onClick={() => setSelectedRef({ branchId: branch.id, nodeId: node.id })}
+                        className={`node-row ${isSelected ? 'is-selected' : ''}`}
+                        onClick={(e) => openNodeFlyout(branch.id, node.id, e)}
                       >
                         <div className="node-name">
                           <span>{node.name}</span>
@@ -542,18 +514,22 @@ export default function WorldTreePanel({
                                   : undefined
                               }
                               title={
-                                node.greenLight
+                                node.greenLight && !node.pinned
                                   ? '🟢 绿灯已开启：命中关键词时交子代理判断是否展开（点击关闭）'
-                                  : '点击开启 🟢 绿灯（命中关键词时交子代理判断是否展开）'
+                                  : '点击切换为 🟢 绿灯触发（自动关闭蓝灯）'
                               }
                               onClick={(e) => {
                                 e.stopPropagation();
+                                const turningOn = !(node.greenLight && !node.pinned);
                                 updateTree((t) => {
                                   const b = t.branches.find((x) => x.id === branch.id);
                                   const n = b?.nodes.find((x) => x.id === node.id);
-                                  if (n) n.greenLight = !n.greenLight;
+                                  if (n) {
+                                    n.greenLight = turningOn;
+                                    if (turningOn) n.pinned = false;
+                                  }
                                 });
-                                notify(node.greenLight ? `已关闭「${node.name}」绿灯` : `已开启「${node.name}」🟢 绿灯触发`);
+                                notify(turningOn ? `已将「${node.name}」设为 🟢 绿灯触发` : `已关闭「${node.name}」绿灯`);
                               }}
                             >
                               <span style={{ fontSize: 10, lineHeight: 1 }}>{node.greenLight && !node.pinned ? '🟢' : '⚪'}</span>
@@ -565,15 +541,19 @@ export default function WorldTreePanel({
                                   ? { color: '#38bdf8', borderColor: 'rgba(56,189,248,0.45)', background: 'rgba(56,189,248,0.14)' }
                                   : undefined
                               }
-                              title={node.pinned ? '🔵 蓝灯常驻中：每轮系统直接注入（点击取消）' : '点击设为 🔵 蓝灯常驻（每轮直接注入）'}
+                              title={node.pinned ? '🔵 蓝灯常驻中：每轮系统直接注入（点击取消）' : '点击切换为 🔵 蓝灯常驻（自动关闭绿灯）'}
                               onClick={(e) => {
                                 e.stopPropagation();
+                                const turningOn = !node.pinned;
                                 updateTree((t) => {
                                   const b = t.branches.find((x) => x.id === branch.id);
                                   const n = b?.nodes.find((x) => x.id === node.id);
-                                  if (n) n.pinned = !n.pinned;
+                                  if (n) {
+                                    n.pinned = turningOn;
+                                    if (turningOn) n.greenLight = false;
+                                  }
                                 });
-                                notify(node.pinned ? `已取消「${node.name}」蓝灯常驻` : `已将「${node.name}」设为 🔵 蓝灯常驻`);
+                                notify(turningOn ? `已将「${node.name}」设为 🔵 蓝灯常驻` : `已取消「${node.name}」蓝灯常驻`);
                               }}
                             >
                               <span style={{ fontSize: 10, lineHeight: 1 }}>{node.pinned ? '🔵' : '○'}</span>
@@ -586,9 +566,177 @@ export default function WorldTreePanel({
                   })}
               </div>
             );
-          })
-        )}
+          })}
       </div>
+
+      {/* Left-sliding Flyout for Right Toolbar Tools & NodeEditor */}
+      <SideFlyout
+        side="left"
+        width={selectedNode ? 470 : 410}
+        openKey={rightFlyoutKey}
+        title={rightFlyoutTitle}
+        anchorRect={rightAnchor}
+        ignoreSelector=".toolbar-flyout-trigger, .node-row"
+        onClose={() => {
+          setActiveDrawer('');
+          setSelectedRef(null);
+        }}
+      >
+        {selectedNode && (
+          <NodeEditor
+            node={selectedNode}
+            branchId={selectedRef.branchId}
+            splitRunning={splitRunning}
+            onBack={() => setSelectedRef(null)}
+            onChangeField={(field, val) => {
+              updateTree((t) => {
+                const b = t.branches.find((x) => x.id === selectedRef.branchId);
+                const n = b?.nodes.find((x) => x.id === selectedRef.nodeId);
+                if (!n) return;
+                n[field] = val;
+                if (field === 'pinned' && val) n.greenLight = false;
+                if (field === 'greenLight' && val) n.pinned = false;
+              });
+            }}
+            onDeleteNode={() => {
+              if (!window.confirm(`确定删除条目「${selectedNode.name}」？`)) return;
+              updateTree((t) => {
+                const b = t.branches.find((x) => x.id === selectedRef.branchId);
+                if (b) b.nodes = b.nodes.filter((x) => x.id !== selectedRef.nodeId);
+              });
+              setSelectedRef(null);
+            }}
+            onRunRuleSplit={runRuleSplit}
+            onStartAiSplit={startAiSplit}
+            notify={notify}
+          />
+        )}
+
+        {!selectedNode && activeDrawer === 'split' && (
+          <SplitDrawer
+            branches={branches}
+            splitBranchId={splitBranchId}
+            setSplitBranchId={setSplitBranchId}
+            splitMinChars={splitMinChars}
+            setSplitMinChars={setSplitMinChars}
+            splitAiMode={splitAiMode}
+            setSplitAiMode={setSplitAiMode}
+            splitRunning={splitRunning}
+            splitProgress={splitProgress}
+            onRunRuleSplit={runRuleSplit}
+            onStartAiSplit={startAiSplit}
+            onAbortAiSplit={() => splitAbortRef.current?.abort()}
+            onClose={() => setActiveDrawer('')}
+          />
+        )}
+
+        {!selectedNode && activeDrawer === 'backup' && (
+          <BackupDrawer
+            backups={backups}
+            onReloadBackups={loadBackups}
+            onReloadTree={onReloadTree}
+            notify={notify}
+            onClose={() => setActiveDrawer('')}
+          />
+        )}
+
+        {!selectedNode && activeDrawer === 'batch' && (
+          <BatchSummaryDrawer
+            branches={branches}
+            stats={stats}
+            targetBranchId={batchTargetBranchId}
+            setTargetBranchId={setBatchTargetBranchId}
+            forceAll={batchForceAll}
+            setForceAll={setBatchForceAll}
+            running={batchRunning}
+            progress={batchProgress}
+            onStart={startBatchGenerate}
+            onAbort={() => batchAbortRef.current?.abort()}
+            onClose={() => setActiveDrawer('')}
+          />
+        )}
+
+        {!selectedNode && activeDrawer === 'skill' && (
+          <div className="stack-sm">
+            <div className="muted-xs">教 AI 如何使用世界树仓库的底层指令</div>
+            <textarea rows={8} value={skillDraft} onChange={(e) => setSkillDraft(e.target.value)} />
+            <div className="row-end">
+              <button onClick={() => setActiveDrawer('')}>取消</button>
+              <button
+                className="primary"
+                onClick={() => {
+                  updateTree((t) => {
+                    t.skillPrompt = skillDraft;
+                  });
+                  setActiveDrawer('');
+                  notify('已保存 Skill 规则提示词');
+                }}
+              >
+                <Save size={13} /> 保存
+              </button>
+            </div>
+          </div>
+        )}
+      </SideFlyout>
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {newBranchOpen && (
+              <motion.div
+                key="new-branch-modal"
+                className="modal-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                onClick={() => setNewBranchOpen(false)}
+              >
+                <motion.form
+                  className="app-modal"
+                  initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: 6 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  onClick={(e) => e.stopPropagation()}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = newBranchName.trim();
+                    if (!trimmed) return;
+                    const id = `branch_${Date.now()}`;
+                    updateTree((t) => {
+                      t.branches.push({
+                        id,
+                        name: trimmed,
+                        description: '自定义世界树枝干',
+                        enabled: true,
+                        nodes: [],
+                      });
+                    });
+                    setExpandedBranches((prev) => ({ ...prev, [id]: true }));
+                    setNewBranchOpen(false);
+                    notify(`已新建枝干「${trimmed}」`);
+                  }}
+                >
+                  <div className="modal-title">新建世界树枝干</div>
+                  <div className="muted-xs">给新的世界书大类起个名字，例如：饮食与酒类、势力与组织</div>
+                  <input
+                    autoFocus
+                    placeholder="输入枝干名称…"
+                    value={newBranchName}
+                    onChange={(e) => setNewBranchName(e.target.value)}
+                  />
+                  <div className="row-end">
+                    <button type="button" onClick={() => setNewBranchOpen(false)}>取消</button>
+                    <button type="submit" className="primary" disabled={!newBranchName.trim()}>
+                      创建枝干
+                    </button>
+                  </div>
+                </motion.form>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </aside>
   );
 }

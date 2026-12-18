@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 const SPRING_TARGET_SELECTOR =
-  '.branch-card, .log-card, .connect-card, .config-section, .config-accordion, .block-card, .drawer, .empty-monitor';
+  '.branch-card, .log-card, .connect-card, .config-section, .config-accordion, .flyout-trigger, .block-card, .drawer, .empty-monitor';
 
 const LEAF_PALETTE = [
   '46, 158, 79',   // vibrant fresh spring green

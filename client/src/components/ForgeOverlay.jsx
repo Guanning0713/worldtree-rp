@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 const LOFT_TARGET_SELECTOR =
-  '.branch-card, .log-card, .connect-card, .config-section, .config-accordion, .block-card, .drawer';
+  '.branch-card, .log-card, .connect-card, .config-section, .config-accordion, .flyout-trigger, .block-card, .drawer';
 
 export default function ForgeOverlay({ density = 1, speed = 1, effectRef = null }) {
   const canvasRef = useRef(null);

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Wand2, Square } from 'lucide-react';
+import CustomSelect from './CustomSelect.jsx';
 
 export default function BatchSummaryDrawer({
   branches,
@@ -27,18 +28,18 @@ export default function BatchSummaryDrawer({
       </div>
 
       <div className="stack-sm">
-        <select
+        <CustomSelect
           value={targetBranchId}
           disabled={running}
-          onChange={(e) => setTargetBranchId(e.target.value)}
-        >
-          <option value="">全部枝干 ({stats?.totalNodes || 0} 条)</option>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              仅《{b.name}》({(b.nodes || []).length} 条)
-            </option>
-          ))}
-        </select>
+          onChange={setTargetBranchId}
+          options={[
+            { value: '', label: `全部枝干 (${stats?.totalNodes || 0} 条)` },
+            ...branches.map((b) => ({
+              value: b.id,
+              label: `仅《${b.name}》(${(b.nodes || []).length} 条)`,
+            })),
+          ]}
+        />
 
         <label className="check-row">
           <input

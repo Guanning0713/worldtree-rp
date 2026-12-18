@@ -164,6 +164,25 @@ export async function handleBatchGenerateSummaries(req, res, { config }) {
     let completed = 0;
     let failed = 0;
     let aborted = false;
+    let dirty = false;
+    let saveTimer = null;
+
+    const flushSave = () => {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      if (!dirty) return;
+      dirty = false;
+      saveWorldTree(tree);
+    };
+
+    const scheduleSave = () => {
+      dirty = true;
+      if (!saveTimer) {
+        saveTimer = setTimeout(flushSave, 1500);
+      }
+    };
 
     res.on('close', () => {
       if (!res.writableEnded) aborted = true;
@@ -187,7 +206,7 @@ export async function handleBatchGenerateSummaries(req, res, { config }) {
           t.target.summary = summary;
           t.target.summaryGenerated = true;
           completed += 1;
-          saveWorldTree(tree);
+          scheduleSave();
           send({
             type: 'progress',
             completed,
@@ -210,7 +229,11 @@ export async function handleBatchGenerateSummaries(req, res, { config }) {
       }
     };
 
-    await Promise.all(Array.from({ length: Math.min(concurrency, total) }, () => worker()));
+    try {
+      await Promise.all(Array.from({ length: Math.min(concurrency, total) }, () => worker()));
+    } finally {
+      flushSave();
+    }
     send({ type: 'done', completed, failed, total });
   } catch (err) {
     send({ type: 'error', message: err.message || '批量生成失败' });

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 const SNOW_TARGET_SELECTOR =
-  '.branch-card, .log-card, .connect-card, .config-section, .config-accordion, .block-card, .drawer';
+  '.branch-card, .log-card, .connect-card, .config-section, .config-accordion, .flyout-trigger, .block-card, .drawer';
 
 const BINS = 26;
 const MAX_SNOW_HEIGHT = 8.5;

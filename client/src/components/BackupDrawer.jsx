@@ -72,35 +72,40 @@ export default function BackupDrawer({ backups, onReloadBackups, onReloadTree, n
         <div className="muted-sm">暂无备份，执行任意切块或批量备注前会自动创建快照。</div>
       ) : (
         <div className="backup-list">
-          {backups.map((bk) => (
-            <div className="backup-item" key={bk.id}>
-              <div className="backup-meta">
-                <div className="backup-reason">{bk.reason}</div>
-                <div className="muted-xs">
-                  {bk.displayTime} · {bk.nodeCount}条 / {bk.blockCount}块
+          {backups.map((bk) => {
+            const rawReason = String(bk.reason || '').trim();
+            const isGarbled = !rawReason || /^[?\uFFFD\s]+$/.test(rawReason) || rawReason.includes('???');
+            const label = isGarbled ? `自动快照 (${bk.displayTime || bk.id})` : rawReason;
+            return (
+              <div className="backup-item" key={bk.id}>
+                <div className="backup-meta">
+                  <div className="backup-reason">{label}</div>
+                  <div className="muted-xs tabular">
+                    {bk.displayTime} · {bk.nodeCount}条 / {bk.blockCount}块
+                  </div>
                 </div>
+                <button
+                  className="ghost sm text-warn"
+                  onClick={async () => {
+                    if (!window.confirm(`确定还原到「${label} (${bk.displayTime})」？\n（还原前也会自动备份当前状态）`)) return;
+                    const res = await fetch(`/api/worldtree/backups/${encodeURIComponent(bk.id)}/restore`, {
+                      method: 'POST',
+                    });
+                    const data = await res.json();
+                    if (data.ok) {
+                      notify('已还原到所选备份！');
+                      onReloadTree?.();
+                      onReloadBackups?.();
+                    } else {
+                      notify(`还原失败：${data.error}`);
+                    }
+                  }}
+                >
+                  <RotateCcw size={12} /> 还原
+                </button>
               </div>
-              <button
-                className="ghost sm text-warn"
-                onClick={async () => {
-                  if (!window.confirm(`确定还原到「${bk.reason} (${bk.displayTime})」？\n（还原前也会自动备份当前状态）`)) return;
-                  const res = await fetch(`/api/worldtree/backups/${encodeURIComponent(bk.id)}/restore`, {
-                    method: 'POST',
-                  });
-                  const data = await res.json();
-                  if (data.ok) {
-                    notify('已还原到所选备份！');
-                    onReloadTree?.();
-                    onReloadBackups?.();
-                  } else {
-                    notify(`还原失败：${data.error}`);
-                  }
-                }}
-              >
-                <RotateCcw size={12} /> 还原
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
